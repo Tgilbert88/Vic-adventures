@@ -267,6 +267,25 @@ aside {
 .legend .lg-gap { margin-top: 4px; }
 .legend summary { cursor: pointer; font-weight: 600; }
 
+/* Regional train stations */
+:root { --vline: #7a2e8c; --metro: #0072ce; }
+.station.metro, .legend i.lg-station.metro { background: var(--metro); }
+.leaflet-div-icon.station-host { background: none; border: 0; }
+.station {
+  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px;
+  background: var(--vline); color: #fff; box-shadow: 0 0 0 1.5px #fff, var(--shadow);
+}
+.station svg { width: 13px; height: 13px; }
+.legend i.lg-station { background: var(--vline); border-radius: 3px; box-shadow: 0 0 0 1px #fff; }
+.station-toggle {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; cursor: pointer;
+  background: var(--panel); color: var(--fg); border: 2px solid rgba(0,0,0,.2); border-radius: 6px; background-clip: padding-box;
+  font: 600 13px/1 var(--font-body);
+}
+.station-toggle svg { width: 15px; height: 15px; color: var(--vline); }
+.station-toggle[aria-pressed="true"] { background: var(--vline); color: #fff; border-color: var(--vline); }
+.station-toggle[aria-pressed="true"] svg { color: #fff; }
+
 /* Availability dots */
 .dot {
   display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; vertical-align: 1px;
@@ -615,8 +634,9 @@ try {
   const saved = JSON.parse(localStorage.getItem('vcf-prefs') || '{}');
   if (saved.model) state.model = saved.model;
   if (saved.kinds) state.kinds = new Set(saved.kinds);
+  state.stations = !!saved.stations;
 } catch (e) {}
-const savePrefs = () => { try { localStorage.setItem('vcf-prefs', JSON.stringify({ model: state.model, kinds: [...state.kinds] })); } catch (e) {} };
+const savePrefs = () => { try { localStorage.setItem('vcf-prefs', JSON.stringify({ model: state.model, kinds: [...state.kinds], stations: !!state.stations })); } catch (e) {} };
 
 // ---------- Map ----------
 const VIC_BOUNDS = L.latLngBounds([-39.2, 140.9], [-33.9, 150.0]);
@@ -665,10 +685,55 @@ legend.onAdd = () => {
     '<div><b class="tr-better">→</b>Improving</div><div><b class="tr-steady">→</b>Steady</div><div><b class="tr-worse">→</b>Deteriorating</div>' +
     '<strong class="lg-gap">Availability (2 adults)</strong>' +
     '<div><i class="dot dot-yes"></i>Sites free</div><div><i class="dot dot-no"></i>Fully booked</div>' +
-    '<div><i class="dot dot-some"></i>Free some nights (4-day view)</div><div><i class="dot dot-na"></i>Unknown / book elsewhere</div>';
+    '<div><i class="dot dot-some"></i>Free some nights (4-day view)</div><div><i class="dot dot-na"></i>Unknown / book elsewhere</div>' +
+    '<strong class="lg-gap">Train stations</strong><div><i class="lg-station"></i>Regional (V/Line)</div><div><i class="lg-station metro"></i>Melbourne metro</div>';
   return el;
 };
 legend.addTo(map);
+
+// ---------- Regional train stations (V/Line), toggled from a map button ----------
+// From OpenStreetMap (railway=station tagged V/Line / PTV Regional), Nov 2026. Melbourne suburban stops left out.
+const TRAIN_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="1.5" width="9" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 7h9" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="9.3" r=".9" fill="currentColor"/><circle cx="10" cy="9.3" r=".9" fill="currentColor"/><path d="M5.5 11.5 4 14.5M10.5 11.5l1.5 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const STATIONS = [["Ararat",-37.28232,142.93729],["Avenel",-36.89368,145.22944],["Bacchus Marsh",-37.6878,144.43759],["Bairnsdale",-37.82872,147.62738],["Ballan",-37.60423,144.22534],["Ballarat",-37.55862,143.85948],["Beaufort",-37.42768,143.38232],["Benalla",-36.54475,145.98372],["Bendigo",-36.76559,144.28296],["Birregurra",-38.3288,143.78333],["Broadford",-37.20761,145.04249],["Bunyip",-38.09895,145.72071],["Camperdown",-38.22882,143.15076],["Castlemaine",-37.06295,144.21404],["Clarkefield",-37.48358,144.74524],["Clunes",-37.30273,143.78208],["Colac",-38.34327,143.5869],["Corio",-38.07228,144.37993],["Creswick",-37.42395,143.88806],["Diggers Rest",-37.6276,144.72001],["Dimboola",-36.45197,142.03093],["Dingee",-36.36912,144.23115],["Donnybrook",-37.54199,144.97023],["Drouin",-38.13646,145.85607],["Eaglehawk",-36.7186,144.24851],["Echuca",-36.13106,144.7533],["Elmore",-36.49488,144.60758],["Epsom",-36.70711,144.32089],["Euroa",-36.74907,145.5681],["Garfield",-38.09114,145.67436],["Geelong",-38.14427,144.35508],["Gisborne",-37.45906,144.59897],["Goornong",-36.61479,144.50456],["Heathcote Junction",-37.37157,145.02795],["Huntly",-36.66637,144.36832],["Kangaroo Flat",-36.79502,144.24896],["Kerang",-35.73292,143.92437],["Kilmore East",-37.29366,144.98343],["Kyneton",-37.25829,144.4509],["Lara",-38.02182,144.41467],["Little River",-37.96257,144.49932],["Longwarry",-38.111,145.76681],["Macedon",-37.42365,144.56122],["Malmsbury",-37.18974,144.37533],["Marshall",-38.19903,144.35486],["Maryborough",-37.05114,143.74256],["Melton",-37.70341,144.57087],["Moe",-38.17692,146.26057],["Mooroopna",-36.39918,145.35786],["Morwell",-38.23676,146.39723],["Murchison East",-36.61313,145.24058],["Nagambie",-36.78534,145.16046],["Nar Nar Goon",-38.08155,145.57182],["Nhill",-36.33199,141.65376],["North Geelong",-38.12241,144.35236],["North Shore",-38.09832,144.36541],["Pyramid",-36.05318,144.11332],["Raywood",-36.53419,144.20139],["Riddells Creek",-37.46494,144.68],["Rochester",-36.36229,144.69846],["Rosedale",-38.15664,146.78704],["Sale",-38.10323,147.0544],["Seymour",-37.02449,145.13851],["Shepparton",-36.38385,145.40608],["South Geelong",-38.15868,144.35939],["Springhurst",-36.18633,146.47048],["Stawell",-37.05932,142.77342],["Stratford",-37.96711,147.08157],["Swan Hill",-35.34159,143.56249],["Tallarook",-37.09237,145.10282],["Terang",-38.23626,142.9114],["Trafalgar",-38.20741,146.15494],["Traralgon",-38.19648,146.53857],["Tynong",-38.08489,145.62837],["Violet Town",-36.63833,145.71799],["Wallan",-37.4168,145.00526],["Wandong",-37.35458,145.0265],["Wangaratta",-36.3552,146.31692],["Warragul",-38.16479,145.93225],["Warrnambool",-38.38513,142.47539],["Waurn Ponds",-38.21582,144.30612],["Wendouree",-37.53978,143.82],["Winchelsea",-38.24019,143.98376],["Wodonga",-36.12007,146.8883],["Woodend",-37.3593,144.52609],["Yarragon",-38.20329,146.06343],
+  // V/Line stops in Melbourne's outer west
+  ["Ardeer",-37.783,144.80153],["Caroline Springs",-37.76606,144.73563],["Cobblebank",-37.71255,144.60408],["Rockbank",-37.7291,144.65058],["Tarneit",-37.83215,144.69462],["West Tarneit",-37.82729,144.66279],["Wyndham Vale",-37.87224,144.60842]];
+// Melbourne metropolitan stations (Metro Trains), from OpenStreetMap, Nov 2026.
+// Morradoo, Crib Point and Stony Point were missing there and are placed approximately.
+const METRO_STATIONS = [["Aircraft",-37.8666,144.76073],["Alamein",-37.86836,145.07973],["Albion",-37.77721,144.82438],["Alphington",-37.77839,145.03128],["Altona",-37.86718,144.82953],["Anstey",-37.76135,144.96071],["Anzac",-37.83341,144.97293],["Arden",-37.80136,144.94014],["Armadale",-37.85629,145.01924],["Ascot Vale",-37.77533,144.92183],["Ashburton",-37.862,145.0814],["Aspendale",-38.02724,145.10213],["Auburn",-37.82241,145.04588],["Balaclava",-37.8696,144.99351],["Batman",-37.73354,144.96284],["Baxter",-38.19408,145.16052],["Bayswater",-37.84174,145.26812],["Beaconsfield",-38.05109,145.36651],["Belgrave",-37.90901,145.35525],["Bell",-37.74598,145.00025],["Bentleigh",-37.91754,145.03693],["Berwick",-38.04011,145.34531],["Bittern",-38.33716,145.17809],["Blackburn",-37.82008,145.15005],["Bonbeach",-38.06545,145.12011],["Boronia",-37.86066,145.28484],["Box Hill",-37.81932,145.12212],["Brighton Beach",-37.92651,144.98906],["Broadmeadows",-37.68281,144.9197],["Brunswick",-37.76769,144.95961],["Burnley",-37.82761,145.00809],["Burwood",-37.85167,145.08058],["Camberwell",-37.82656,145.05866],["Canterbury",-37.82475,145.08076],["Cardinia Road",-38.07128,145.43764],["Carnegie",-37.8863,145.05873],["Carrum",-38.07748,145.12306],["Caulfield",-37.87732,145.04238],["Chatham",-37.82423,145.08866],["Chelsea",-38.05328,145.11664],["Cheltenham",-37.96701,145.0547],["Clayton",-37.92462,145.12069],["Clifton Hill",-37.78889,144.99536],["Coburg",-37.74218,144.96332],["Collingwood",-37.80447,144.99376],["Coolaroo",-37.6614,144.92598],["Craigieburn",-37.60226,144.94309],["Cranbourne",-38.09973,145.28073],["Crib Point",-38.3664,145.2041],["Croxton",-37.76406,144.99705],["Croydon",-37.79534,145.28042],["Dandenong",-37.99007,145.20976],["Darebin",-37.77475,145.03868],["Darling",-37.86898,145.06297],["Dennis",-37.77919,145.00836],["Diamond Creek",-37.67333,145.15881],["Eaglemont",-37.76374,145.05377],["East Camberwell",-37.82572,145.06831],["East Malvern",-37.87685,145.06917],["East Pakenham",-38.08432,145.50674],["East Richmond",-37.82634,144.99676],["Edithvale",-38.0365,145.10757],["Elsternwick",-37.88512,145.00109],["Eltham",-37.71378,145.1476],["Epping",-37.65233,145.03193],["Essendon",-37.7561,144.9162],["Fairfield",-37.77918,145.01692],["Fawkner",-37.71465,144.96054],["Ferntree Gully",-37.88158,145.29515],["Flagstaff",-37.81187,144.95602],["Flemington Bridge",-37.78821,144.93927],["Flemington Racecourse",-37.7875,144.90721],["Flinders Street",-37.81842,144.96648],["Footscray",-37.80143,144.90224],["Frankston",-38.14267,145.1262],["Gardenvale",-37.89664,145.00418],["Gardiner",-37.8528,145.05087],["Ginifer",-37.76001,144.81124],["Glen Huntly",-37.88931,145.04228],["Glen Iris",-37.85918,145.05813],["Glen Waverley",-37.87947,145.16235],["Glenbervie",-37.7472,144.92093],["Glenferrie",-37.82138,145.03635],["Glenroy",-37.70442,144.91733],["Gowrie",-37.70064,144.95884],["Greensborough",-37.70375,145.1079],["Hallam",-38.01796,145.27032],["Hampton",-37.93811,145.00148],["Hartwell",-37.84403,145.07557],["Hastings",-38.30561,145.18599],["Hawksburn",-37.84467,145.00197],["Hawkstowe",-37.62266,145.09741],["Hawthorn",-37.82165,145.02332],["Heatherdale",-37.81881,145.21451],["Heathmont",-37.82836,145.24458],["Heidelberg",-37.75711,145.06079],["Heyington",-37.83452,145.02265],["Highett",-37.94844,145.04188],["Holmesglen",-37.87451,145.09024],["Hoppers Crossing",-37.88323,144.70109],["Hughesdale",-37.894,145.07581],["Huntingdale",-37.91084,145.10213],["Hurstbridge",-37.63942,145.19215],["Ivanhoe",-37.76888,145.04545],["Jacana",-37.69515,144.91583],["Jewell",-37.77492,144.95874],["Jolimont",-37.8165,144.98384],["Jordanville",-37.87366,145.11227],["Kananook",-38.12169,145.13542],["Keilor Plains",-37.72956,144.79381],["Kensington",-37.79394,144.93056],["Keon Park",-37.69584,145.0117],["Kooyong",-37.83978,145.0331],["Laburnum",-37.82067,145.14087],["Lalor",-37.66584,145.01728],["Laverton",-37.8638,144.77235],["Leawarra",-38.15202,145.13943],["Lilydale",-37.75716,145.34587],["Lynbrook",-38.05716,145.24931],["Macaulay",-37.79451,144.93613],["Macleod",-37.72607,145.06914],["Malvern",-37.86634,145.02946],["McKinnon",-37.9114,145.0381],["Melbourne Central",-37.81003,144.96248],["Mentone",-37.98355,145.06633],["Merinda Park",-38.07917,145.26349],["Merlynston",-37.72093,144.96133],["Mernda",-37.6025,145.1009],["Merri",-37.77763,144.99303],["Middle Brighton",-37.91491,144.99654],["Middle Footscray",-37.80253,144.89141],["Middle Gorge",-37.6442,145.09199],["Mitcham",-37.81809,145.1928],["Montmorency",-37.71523,145.12112],["Moonee Ponds",-37.76593,144.91926],["Moorabbin",-37.93436,145.03679],["Mooroolbark",-37.7847,145.31319],["Mordialloc",-38.00591,145.08728],["Moreland",-37.75429,144.96189],["Morradoo",-38.3539,145.1888],["Mount Waverley",-37.87526,145.12813],["Murrumbeena",-37.89025,145.06747],["Narre Warren",-38.0276,145.3039],["Newmarket",-37.78734,144.929],["Newport",-37.84246,144.88357],["Noble Park",-37.96647,145.17615],["North Brighton",-37.90485,145.00261],["North Melbourne",-37.80761,144.94235],["North Richmond",-37.81037,144.99252],["North Williamstown",-37.85701,144.88899],["Northcote",-37.76987,144.99525],["Nunawading",-37.82053,145.17465],["Oak Park",-37.71802,144.9215],["Oakleigh",-37.9006,145.08859],["Officer",-38.0663,145.41171],["Ormond",-37.90426,145.03948],["Pakenham",-38.08063,145.48632],["Parkdale",-37.99248,145.07559],["Parkville",-37.79968,144.95886],["Parliament",-37.81092,144.97291],["Pascoe Vale",-37.73086,144.92819],["Patterson",-37.92488,145.03563],["Prahran",-37.84983,144.98979],["Preston",-37.73877,145.00054],["Regent",-37.72839,145.00278],["Reservoir",-37.71684,145.00699],["Richmond",-37.82393,144.98926],["Ringwood",-37.81583,145.22903],["Ringwood East",-37.81171,145.2501],["Ripponlea",-37.87589,144.99521],["Riversdale",-37.8315,145.06947],["Rosanna",-37.74288,145.06618],["Roxburgh Park",-37.63819,144.93538],["Royal Park",-37.78118,144.95232],["Rushall",-37.78302,144.99213],["Ruthven",-37.7079,145.00945],["Sandown Park",-37.95651,145.16281],["Sandringham",-37.95026,145.00439],["Seaford",-38.10401,145.12823],["Seaholme",-37.86787,144.84107],["Seddon",-37.80904,144.89564],["Showgrounds",-37.78341,144.91493],["Somerville",-38.22542,145.17633],["South Kensington",-37.79951,144.92484],["South Morang",-37.64922,145.06727],["South Yarra",-37.8381,144.99237],["Southern Cross",-37.81838,144.95237],["Southland",-37.95884,145.04913],["Spotswood",-37.83073,144.88591],["Springvale",-37.94959,145.15378],["St Albans",-37.74453,144.79964],["State Library",-37.80836,144.96297],["Stony Point",-38.3742,145.2219],["Strathmore",-37.74395,144.92693],["Sunbury",-37.57914,144.72798],["Sunshine",-37.78858,144.83278],["Syndal",-37.87628,145.14979],["Tecoma",-37.90806,145.34294],["Thomastown",-37.6805,145.01429],["Thornbury",-37.75499,144.99859],["Toorak",-37.85066,145.01368],["Tooronga",-37.84934,145.04171],["Tottenham",-37.79927,144.86321],["Town Hall",-37.81648,144.96711],["Tyabb",-38.25979,145.18623],["Union",-37.82238,145.10142],["Upfield",-37.66599,144.94686],["Upper Ferntree Gully",-37.89261,145.30771],["Upwey",-37.90361,145.33135],["Victoria Park",-37.79912,144.99443],["Watergardens",-37.70078,144.77381],["Watsonia",-37.71095,145.08378],["Wattle Glen",-37.66405,145.18173],["Werribee",-37.8995,144.6609],["West Footscray",-37.80174,144.88424],["West Richmond",-37.81469,144.99148],["Westall",-37.93777,145.13798],["Westgarth",-37.78061,144.99927],["Westona",-37.86515,144.81351],["Williams Landing",-37.87004,144.74696],["Williamstown",-37.86765,144.90536],["Williamstown Beach",-37.86395,144.89446],["Willison",-37.8354,145.07011],["Windsor",-37.85581,144.99166],["Yarraman",-37.97766,145.19097],["Yarraville",-37.81574,144.89001]];
+map.createPane('stations'); map.getPane('stations').style.zIndex = 450;   // above the map, below the campsite pins
+const stationMarker = ([name, lat, lng], metro) =>
+  L.marker([lat, lng], {
+    pane: 'stations', title: `${name} station`, keyboard: false,
+    icon: L.divIcon({ className: 'station-host', iconSize: [18, 18], iconAnchor: [9, 9], html: `<span class="station${metro ? ' metro' : ''}" aria-hidden="true">${TRAIN_SVG}</span>` }),
+  }).bindTooltip(`${name} station`, { direction: 'top', offset: [0, -8] })
+    .bindPopup(`<div class="pop"><h3>${name} station</h3><div class="park">${metro ? 'Melbourne metro train station · Metro Trains' : 'Regional train station · V/Line'}</div>
+      <div class="links"><a class="primary" href="https://www.ptv.vic.gov.au/journey" target="_blank" rel="noopener">Plan a trip (PTV)</a>
+      <a href="${metro ? 'https://www.metrotrains.com.au/' : 'https://www.vline.com.au/'}" target="_blank" rel="noopener">${metro ? 'Metro' : 'V/Line'} timetables</a>
+      <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}" target="_blank" rel="noopener">Directions</a></div></div>`);
+const stationLayer = L.layerGroup([
+  ...METRO_STATIONS.map(s => stationMarker(s, true)),
+  ...STATIONS.map(s => stationMarker(s, false)),
+]);
+const StationToggle = L.Control.extend({
+  options: { position: 'topleft' },
+  onAdd() {
+    const b = L.DomUtil.create('button', 'station-toggle');
+    b.type = 'button';
+    b.innerHTML = TRAIN_SVG + '<span>Train stations</span>';
+    b.setAttribute('aria-pressed', !!state.stations);
+    b.title = 'Show or hide train stations (regional V/Line and Melbourne metro)';
+    L.DomEvent.disableClickPropagation(b);
+    L.DomEvent.on(b, 'click', () => {
+      state.stations = !state.stations;
+      b.setAttribute('aria-pressed', state.stations);
+      state.stations ? stationLayer.addTo(map) : stationLayer.remove();
+      savePrefs();
+    });
+    return b;
+  },
+});
+new StationToggle().addTo(map);
+if (state.stations) stationLayer.addTo(map);
 
 const layer = L.layerGroup().addTo(map);
 const markers = new Map();

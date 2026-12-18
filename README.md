@@ -1,9 +1,10 @@
 # Vic Outdoors
 
-Two trip-planning maps behind one Camping / Snorkelling toggle.
+Three trip-planning maps behind one Camping / Snorkelling / Surfing toggle.
 
 - **Camping** (`camp/`): Parks Victoria and Great Otway campgrounds with a 4-day forecast in 4-hour steps, plain-English regional summaries, a 7-day outlook, and live Parks Victoria site availability.
 - **Snorkelling** (`snorkel/`): shore dive and snorkel sites around Melbourne, Port Phillip, Western Port and the Surf Coast, rated good, marginal or poor from wind, swell and tide for the next 4 days.
+- **Surfing** (`surf/`): 26 surf breaks from Lorne to Cape Paterson on a 3D satellite map, with moving swell and wind arrows, swell and wave height, a good / fair / poor rating, and a longboard or shortboard call, for the next 4 days.
 
 Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). Opening the file directly from disk won't work, because browsers block the live data requests from `file://` pages.
 
@@ -13,7 +14,7 @@ Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). O
 - Campsites and live availability: [Parks Victoria bookings](https://bookings.parks.vic.gov.au/book). This is the booking site's own data feed, not a published service, so it may change without notice.
 - Great Otway drive-in campgrounds: [Great Ocean Road Coast and Parks Authority](https://www.greatoceanroadauthority.vic.gov.au/).
 - Dive sites and ideal conditions: [Scuba Doctor dive site map](https://www.scubadoctor.com.au/melbourne-dive-sites-map.htm).
-- Basemap: Esri World Topo Map with World Hillshade.
+- Basemaps: Esri World Topo Map with World Hillshade, and Esri World Imagery. 3D terrain: AWS Terrain Tiles (Mapzen).
 
 Forecasts and ratings are a guide only. Check official warnings at the [BoM](https://www.bom.gov.au/vic/) and [CFA](https://www.cfa.vic.gov.au/warnings-restrictions), and check conditions on arrival.
 
@@ -26,7 +27,9 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `snorkel/index.html` | Snorkelling app |
 | `snorkel/sites.js` | Dive sites, shore direction, exposure and webcams |
 | `snorkel/guide.js` | Ideal-conditions notes per site |
+| `surf/index.html` | Surfing app (3D map, MapLibre GL with AWS terrain tiles) |
 | `serve.ps1` | Local preview server for Windows |
+| `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Home-screen app name and icons (iPhone: Share → Add to Home Screen) |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 
 ## Preview locally (Windows)
