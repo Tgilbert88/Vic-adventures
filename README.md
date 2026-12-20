@@ -32,7 +32,8 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `snorkel/guide.js` | Ideal-conditions notes per site |
 | `surf/index.html` | Surfing app (3D map, MapLibre GL with AWS terrain tiles) |
 | `wildlife/index.html` | Wildlife app (species lists, details, history, geology) |
-| `wildlife/regions.js` | History and geology summaries for 16 Victorian regions |
+| `wildlife/regions.js` | Region areas and geology summaries for 16 Victorian regions |
+| `wildlife/history.js` | History of each region, from First Peoples to today |
 | `locate-leaflet.js` | "Locate me" button shared by the camping and snorkelling maps |
 | `serve.ps1` | Local preview server for Windows |
 | `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |
