@@ -140,6 +140,8 @@ h3{font:600 14px var(--f-display);letter-spacing:.1em;text-transform:uppercase;c
 .flow.swell .trail{transform:translateY(var(--off,0px))}
 .flow.swell i{width:calc(26px * var(--k,1));height:calc(12px * var(--k,1));margin-top:-6px;border-top:4px solid var(--sc,#1e6fd9);border-radius:50% 50% 0 0;box-shadow:0 -1.5px 0 0 rgba(255,255,255,.85)}
 /* Wind: thin arrows */
+.flow .wl{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--unrot,0deg))}
+.flow .wl span{position:absolute;right:12px;top:0;transform:translateY(-50%);white-space:nowrap;font:700 11.5px/1 var(--f-data);color:var(--wc,#fff);text-shadow:0 0 3px #000,0 0 5px #000,0 0 2px #000;padding:1px 2px}
 .flow.wind i{width:2.5px;height:16px;margin-top:-8px;background:var(--wc,#fff);box-shadow:0 0 0 1px rgba(0,0,0,.55)}
 .flow.wind i::before{content:"";position:absolute;left:50%;top:-5px;width:8px;height:8px;border-top:2.5px solid var(--wc,#fff);border-left:2.5px solid var(--wc,#fff);transform:translateX(-50%) rotate(45deg)}
 .reflbl{font:600 12px/1.15 var(--f-data);color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;text-align:center;pointer-events:none;white-space:nowrap}
@@ -451,7 +453,8 @@ map.on("moveend", ()=>mapEl.classList.remove("moving"));
 function flowEl(kind, cls=""){
   const el = document.createElement("div");
   el.className = `flow ${kind} ${cls}`;
-  el.innerHTML = `<div class="trail"><i></i><i></i><i></i></div>`;
+  // Wind arrows also carry their speed, like the snorkelling map.
+  el.innerHTML = `<div class="trail"><i></i><i></i><i></i></div>` + (kind === "wind" ? `<div class="wl"><span></span></div>` : "");
   return el;
 }
 const marks = SPOTS.map(s=>{
@@ -503,6 +506,9 @@ function setWind(el, marker, spd, dir, rating){
   el.style.setProperty("--dur", clamp(6 - spd/10, 2.2, 6).toFixed(2) + "s");
   el.style.setProperty("--len", clamp(70 + spd*1.6, 70, 140) + "px");
   el.style.setProperty("--wc", rating === "good" ? "#ffffff" : rating === "fair" ? "#ffd27a" : "#ff8f80");
+  // The label is turned back upright and sits just left of the arrow, clear of the break name on the right.
+  el.style.setProperty("--unrot", -((dir + 180) % 360) + "deg");
+  const wl = el.querySelector(".wl span"); if(wl) wl.textContent = Math.round(spd) + " km/h";
   el.style.visibility = "";
 }
 

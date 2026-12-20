@@ -174,3 +174,103 @@ function regionFor(lat, lon){
   }
   return {region: best, km: bestD * 111};
 }
+
+// Places in each region where the geology is easy to see, shown under Geology as "Where to see it".
+const SEE = {
+  surfcoast: [
+    "Bells Beach and Winkipop: the surf breaks over flat reef platforms that waves cut into the limestone after the sea reached its present level.",
+    "Jan Juc and Bird Rock cliffs: layered marl and limestone, where fossil shells and shark teeth weather out of the cliff face.",
+    "Point Addis: tall cliffs of the same sea-floor rocks, with a lookout over the marine national park.",
+    "Anglesea heathland: grows on poor sandy soils over the old brown coal beds that were mined until 2015.",
+  ],
+  otways: [
+    "Erskine, Hopetoun and Triplet Falls: waterfalls spilling over hard bands of ancient sandstone in deep fern gullies.",
+    "The Great Ocean Road between Lorne and Apollo Bay: the ranges drop straight into the sea, showing how recently they were lifted.",
+    "Cape Otway: tilted sandstone rock platforms; dinosaur bones were found in these rocks at nearby Dinosaur Cove.",
+    "Castle Cove and Johanna: where the Otway sandstone gives way to the younger limestone of the Shipwreck Coast.",
+  ],
+  shipwreck: [
+    "The Twelve Apostles: limestone stacks left standing as the cliffs retreat.",
+    "Loch Ard Gorge: a narrow gorge carved where the sea broke through a weak band in the cliff.",
+    "London Arch (once London Bridge): one span collapsed in 1990, showing how fast the coast changes.",
+    "The Grotto and the Bay of Islands: sinkholes, caves and islands in the same soft limestone.",
+  ],
+  volcanicplains: [
+    "Budj Bim (Mt Eccles): a crater lake and a lava canal that fed the stony rises where the Gunditjmara built their eel traps.",
+    "Tower Hill near Koroit: a huge maar crater with islands of younger scoria cones inside it.",
+    "Mt Elephant near Derrinallum: a classic scoria cone rising above the flat plains.",
+    "Byaduk Caves near Hamilton: lava tubes left when the outside of a lava flow cooled and the hot inside drained away.",
+  ],
+  grampians: [
+    "The Pinnacle and Grand Canyon from Halls Gap: walk through the tilted sandstone layers that make the ranges.",
+    "MacKenzie Falls: water pours over hard sandstone ledges.",
+    "Mt William: the highest point in the Grampians, on the ranges' steep eastern edge.",
+    "Mt Arapiles: a separate block of the same hard sandstone, now a world-famous climbing area.",
+  ],
+  bellarine: [
+    "The You Yangs: granite boulders and tors rising out of the volcanic plains; Flinders Peak has wide views.",
+    "Point Lonsdale: cliffs of old sand dunes turned to rock, beside The Rip where Port Phillip meets the ocean.",
+    "Lake Connewarre and the Barwon estuary: low wetlands flooded as the sea rose after the last ice age.",
+    "Swan Bay: shallow seagrass flats, much like the floor of Port Phillip before it flooded.",
+  ],
+  melbourne: [
+    "Organ Pipes National Park: tall basalt columns formed as a thick lava flow cooled and cracked.",
+    "Beaumaris cliffs: one of Australia's richest fossil sites, with bones of whales, sharks and seabirds about 6 million years old.",
+    "The Yarra at Dights Falls and the Merri Creek: rivers cutting down through the edge of the lava plains.",
+    "Red Bluff at Sandringham: colourful sandstone cliffs eroding along the bay.",
+  ],
+  mornington: [
+    "Cape Schanck and Pulpit Rock: dark basalt columns and rock platforms from ancient lava flows.",
+    "Arthurs Seat: a granite block lifted along the Selwyn Fault; the lookout shows the fault scarp along the bay.",
+    "London Bridge at Portsea: an arch carved into cemented dune limestone.",
+    "Bushrangers Bay: basalt cliffs and a wild rocky shore on the ocean side.",
+  ],
+  westernport: [
+    "The Nobbies and Pyramid Rock on Phillip Island: eroded basalt headlands.",
+    "Cape Woolamai: pink granite cliffs at the island's eastern tip.",
+    "Flat Rocks and Eagles Nest at Inverloch: sandstone platforms and stacks where dinosaur bones have been dug up.",
+    "Kilcunda: cliffs with thin black coal seams, part of the same rocks mined at Wonthaggi.",
+  ],
+  prom: [
+    "Mt Oberon summit: a short climb to granite tors with views over the whole peninsula.",
+    "Squeaky Beach: quartz sand weathered from the granite, which squeaks underfoot.",
+    "Whisky Bay and Picnic Bay: huge rounded granite boulders, shaped by weathering along cracks.",
+    "Yanakie Isthmus: the low sandy neck joining the granite to the mainland.",
+  ],
+  gippslandlakes: [
+    "Ninety Mile Beach: a long sand barrier built by waves over the last 6,000 years.",
+    "Eagle Point: the Mitchell River's silt jetties, long fingers of river mud reaching out into Lake King.",
+    "Lakes Entrance: the artificial entrance cut through the sand barrier in 1889.",
+    "The Latrobe Valley open-cut mines: some of the world's thickest brown coal seams.",
+  ],
+  eastgippsland: [
+    "Buchan Caves: stalactites, stalagmites and flowstone in caves dissolved out of ancient limestone.",
+    "Little River Gorge: Victoria's deepest gorge, cut by a river into the high country.",
+    "Cape Conran: red granite headlands and rock platforms.",
+    "Mallacoota Inlet: a river valley drowned by the rising sea after the last ice age.",
+  ],
+  highcountry: [
+    "Mt Buffalo: a granite plateau with tors, gorges and The Horn lookout.",
+    "Mt Bogong: Victoria's highest mountain, at 1,986 m.",
+    "The Bogong High Plains: rolling plateaus capped by old lava flows.",
+    "Mt Feathertop: a sharp ridge reached on foot from Harrietville or Hotham.",
+  ],
+  yarra: [
+    "The Dandenong Ranges: what's left of an ancient volcano that collapsed into a caldera.",
+    "The Cathedral Range Razorback: a knife-edge ridge of tilted, hard sandstone.",
+    "Steavenson Falls at Marysville: one of Victoria's highest waterfalls, over hard old rocks.",
+    "Lake Eildon: a flooded valley showing the folded sedimentary hills around it.",
+  ],
+  goldfields: [
+    "Hanging Rock: a lumpy mound of thick lava, about 6 million years old.",
+    "Mt Franklin near Daylesford: an extinct volcano with a crater you can drive into.",
+    "Hepburn Springs: mineral springs rising along cracks in the old rocks.",
+    "Gold-rush diggings around Castlemaine and Maldon: mullock heaps and reefs where quartz veins carried the gold.",
+  ],
+  murray: [
+    "Lake Tyrrell: Victoria's largest salt lake, famous for mirror-like reflections when a thin layer of water covers the salt.",
+    "The Pink Lakes in Murray–Sunset National Park: salt lakes coloured by algae.",
+    "Hattah Lakes: river red gum wetlands that fill when the Murray floods.",
+    "Red Cliffs and other Murray cliffs: layers of old sea and river sediments exposed by the river.",
+  ],
+};
