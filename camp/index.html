@@ -242,6 +242,8 @@ aside {
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--fg); box-shadow: var(--shadow); }
 .leaflet-popup-content { margin: 12px 14px; font: 14px/1.4 var(--font-body); min-width: 280px; }
 .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.pop-back { position: sticky; top: 0; z-index: 2; box-shadow: 0 0 0 4px var(--panel); display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px; padding: 6px 12px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font: 700 13px/1 var(--font-body); cursor: pointer; }
+.leaflet-container a.leaflet-popup-close-button { width: 32px; height: 32px; font-size: 26px; line-height: 30px; }
 .pop h3 { margin: 0; font: 700 20px/1.1 var(--font-display); }
 .pop .park { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .pop table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
@@ -278,11 +280,11 @@ aside {
 .station svg { display: none; }   /* too small to read at this size; the colour and the key say what it is */
 .legend i.lg-station { background: var(--vline); border-radius: 50%; width: 9px; height: 9px; box-shadow: 0 0 0 1px #fff; }
 .station-toggle {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; cursor: pointer;
   background: var(--panel); color: var(--fg); border: 2px solid rgba(0,0,0,.2); border-radius: 6px; background-clip: padding-box;
   font: 600 13px/1 var(--font-body);
 }
-.station-toggle svg { width: 15px; height: 15px; color: var(--vline); }
+.station-toggle svg { width: 18px; height: 18px; color: var(--vline); }
 .station-toggle[aria-pressed="true"] { background: var(--vline); color: #fff; border-color: var(--vline); }
 .station-toggle[aria-pressed="true"] svg { color: #fff; }
 
@@ -727,7 +729,8 @@ const StationToggle = L.Control.extend({
   onAdd() {
     const b = L.DomUtil.create('button', 'station-toggle');
     b.type = 'button';
-    b.innerHTML = TRAIN_SVG + '<span>Train stations</span>';
+    b.innerHTML = TRAIN_SVG;
+    b.setAttribute('aria-label', 'Train stations');
     b.setAttribute('aria-pressed', !!state.stations);
     b.title = 'Show or hide train stations (regional V/Line and Melbourne metro)';
     L.DomEvent.disableClickPropagation(b);
@@ -1090,7 +1093,10 @@ function render() {
     const m = L.marker([s.lat, s.lng], {
       icon: L.divIcon({ className: 'pin-host', html, iconSize: [0, 0] }),
       title: s.name, keyboard: true,
-    }).bindPopup(() => popup(s), { maxWidth: 430, minWidth: 380, autoPanPadding: [20, 20] });
+    }).on('click', saveView)   // remember the view first, so Back can return to it
+      .bindPopup(() => popup(s), { maxWidth: 430, minWidth: Math.min(380, innerWidth - 50), autoPanPadding: [20, 20],
+        // On a phone the card scrolls inside the map, so Back and the close cross stay on screen.
+        maxHeight: innerWidth < 760 ? Math.max(260, mapEl.clientHeight - 60) : null });
     m.addTo(layer);
     markers.set(s.id, m);
   }
@@ -1116,6 +1122,16 @@ function nightCell(s, i) {
   const text = a.cls === 'yes' || a.cls === 'no' ? `${n.free}/${n.total}` : '–';
   return `<span class="free">${dot(a)}${text}</span>`;
 }
+// Back to map: close the campsite forecast and return the map to where it was before it opened.
+let viewBeforePopup = null;
+function saveView() { viewBeforePopup = { c: map.getCenter(), z: map.getZoom() }; }
+// Once a card is open, pan so all of it is inside the map (and stop the start-up fit from undoing that).
+map.on('popupopen', e => { userMoved = true; setTimeout(() => e.popup.isOpen() && e.popup._adjustPan && e.popup._adjustPan(), 60); });
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-back]')) return;
+  map.closePopup();
+  if (viewBeforePopup) map.setView(viewBeforePopup.c, viewBeforePopup.z);
+});
 function popup(s) {
   const week = state.day === 'week' && s.week;
   const rows = week
@@ -1144,7 +1160,7 @@ function popup(s) {
   }
   const av = availState(s), vn = viewNight();
   const when = vn === 'all' || vn < 0 || av.cls === 'na' ? '' : vn === 0 ? ' tonight' : ` ${dayLabel(state.dates[vn], vn).top} night`;
-  return `<div class="pop"><h3>${s.name}</h3><div class="park">${s.park} · ${kindLabel}</div>
+  return `<div class="pop"><button type="button" class="pop-back" data-back>&larr; Back to map</button><h3>${s.name}</h3><div class="park">${s.park} · ${kindLabel}</div>
     <div class="avail-line">${dot(av)}${av.label}${when}</div>
     ${now}${week ? '' : slotStrip(s)}
     ${(week || s.days) ? `<table><thead><tr><th>Day</th><th>${week ? '' : 'AM → PM'}</th><th>°C</th><th>Rain</th><th>Wind km/h</th><th>Sites free</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No forecast loaded.</p>'}
