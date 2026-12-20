@@ -3,10 +3,10 @@
 // Browsers only share location on secure pages (https, or localhost) and after you allow it.
 (function () {
   const css = `
-.locate-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;cursor:pointer;
+.locate-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;cursor:pointer;
   background:#fff;color:#1f2a22;border:2px solid rgba(0,0,0,.2);border-radius:6px;background-clip:padding-box;
   font:600 13px/1 "Source Sans 3","Segoe UI",system-ui,sans-serif}
-.locate-btn svg{width:16px;height:16px;color:#1a73e8}
+.locate-btn svg{width:18px;height:18px;color:#1a73e8}
 .locate-btn[aria-pressed="true"]{background:#1a73e8;color:#fff;border-color:#1a73e8}
 .locate-btn[aria-pressed="true"] svg{color:#fff}
 .locate-btn[aria-busy="true"] svg{animation:locate-spin 1s linear infinite}
@@ -75,7 +75,8 @@
       onAdd() {
         btn = L.DomUtil.create('button', 'locate-btn');
         btn.type = 'button';
-        btn.innerHTML = ICON + '<span>Locate me</span>';
+        btn.innerHTML = ICON;
+        btn.setAttribute('aria-label', 'Locate me');
         btn.title = 'Show where you are on the map';
         btn.setAttribute('aria-pressed', 'false');
         L.DomEvent.disableClickPropagation(btn);
