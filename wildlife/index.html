@@ -580,9 +580,9 @@ async function renderPlace(p){
     memo("img|" + p.title, () => fetch(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(p.title)}&prop=pageimages&piprop=thumbnail&pithumbsize=800&format=json&origin=*`).then(r => r.json()).then(j => Object.values(j.query.pages)[0]?.thumbnail?.source)).catch(() => null),
   ]);
   if(at !== poiDetail) return;
-  const summary = sentenceList(w?.secs.intro).slice(0, 4);
+  const summary = sentenceList(w?.secs.intro).slice(0, 6);
   const histKey = w && Object.keys(w.secs).find(k => /^history/.test(k));
-  const hist = histKey ? sentenceList(w.secs[histKey]).slice(0, 3) : [];
+  const hist = histKey ? sentenceList(w.secs[histKey]).slice(0, 5) : [];
   $("pinfo").innerHTML = `${img ? `<div class="photo"><img src="${esc(img)}" alt="${esc(p.title)}"></div><div class="credit">Image from Wikipedia</div>` : ""}
     ${summary.length ? `<div class="card"><h4>About</h4><ul class="facts">${summary.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
     ${hist.length ? `<div class="card"><h4>History</h4><p>${esc(hist.join(" "))}</p></div>` : ""}
