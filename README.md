@@ -30,6 +30,7 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `snorkel/sites.js` | Dive sites, shore direction, exposure and webcams |
 | `snorkel/guide.js` | Ideal-conditions notes per site |
 | `surf/index.html` | Surfing app (3D map, MapLibre GL with AWS terrain tiles) |
+| `locate-leaflet.js` | "Locate me" button shared by the camping and snorkelling maps |
 | `serve.ps1` | Local preview server for Windows |
 | `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |
 | `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Home-screen app name and icons (iPhone: Share → Add to Home Screen) |

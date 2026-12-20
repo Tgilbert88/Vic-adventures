@@ -112,6 +112,11 @@ h3{font:600 14px var(--f-display);letter-spacing:.1em;text-transform:uppercase;c
 .mapctl button{border:0;background:var(--surface);padding:6px 10px;cursor:pointer;font:600 13px var(--f-display);letter-spacing:.04em}
 .mapctl button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .maplibregl-ctrl-attrib{font-size:11px}
+/* Locate me: the labelled button drives MapLibre's own locate control, so hide its small icon button. */
+.maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate){display:none}
+#btnLocate[aria-busy] svg{animation:locate-spin 1s linear infinite}
+@keyframes locate-spin{to{transform:rotate(360deg)}}
+.locate-toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:5;max-width:min(360px,90%);background:#1f2a22;color:#fff;padding:10px 14px;border-radius:8px;font:14px/1.35 var(--f-body);box-shadow:0 4px 14px rgba(0,0,0,.3)}
 
 /* Spot markers */
 .spot{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.45),0 1px 4px rgba(0,0,0,.4);cursor:pointer}
@@ -360,6 +365,28 @@ const map = new maplibregl.Map({
   attributionControl: {compact:true, customAttribution:'Forecast <a href="https://open-meteo.com/">Open-Meteo</a>'},
 });
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
+// Locate me: MapLibre's own control draws the blue dot and accuracy circle and follows you as you move.
+// The labelled "Locate me" button below drives it.
+const geolocate = new maplibregl.GeolocateControl({
+  positionOptions: {enableHighAccuracy:true, timeout:20000, maximumAge:30000},
+  trackUserLocation: true, showAccuracyCircle: true, fitBoundsOptions: {maxZoom:13},
+});
+map.addControl(geolocate, "top-right");
+function locateToast(msg){
+  let t = document.querySelector(".locate-toast");
+  if(!t){ t = document.createElement("div"); t.className = "locate-toast"; t.setAttribute("role","status"); document.getElementById("map").appendChild(t); }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(locateToast.timer); locateToast.timer = setTimeout(()=>{ t.hidden = true; }, 6000);
+}
+const setLocBtn = (on, busy) => { const b = document.getElementById("btnLocate"); if(!b) return; b.setAttribute("aria-pressed", on); b.toggleAttribute("aria-busy", !!busy); };
+geolocate.on("geolocate", ()=>setLocBtn(true, false));
+geolocate.on("outofmaxbounds", ()=>setLocBtn(false, false));
+geolocate.on("error", err=>{
+  setLocBtn(false, false);
+  locateToast(err.code === 1
+    ? "Location is blocked. Allow location for this site in your browser settings (on iPhone: Settings → Privacy → Location Services → Safari Websites), then try again."
+    : err.code === 3 ? "Couldn't get your location in time. Try again, ideally outdoors or with Wi-Fi on." : "Your location isn't available right now.");
+});
 
 class ViewControl {
   onAdd(){
@@ -369,7 +396,8 @@ class ViewControl {
         <button type="button" data-base="sat" aria-pressed="true">Satellite</button>
         <button type="button" data-base="topo" aria-pressed="false">Terrain</button></div>
       <div class="seg"><button type="button" id="btn3d" aria-pressed="true" title="Tilt the map to see cliffs, points and reefs in 3D">3D</button>
-        <button type="button" id="btnHome" title="Show the whole coast">All</button></div>`;
+        <button type="button" id="btnHome" title="Show the whole coast">All</button></div>
+      <div class="seg"><button type="button" id="btnLocate" aria-pressed="false" title="Show where you are on the map"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>Locate me</button></div>`;
     el.addEventListener("click", e=>{
       const b = e.target.closest("button"); if(!b) return;
       if(b.dataset.base){
@@ -384,6 +412,12 @@ class ViewControl {
         b.setAttribute("aria-pressed", on);
         map.setTerrain(on ? {source:"dem", exaggeration:1.5} : null);
         map.easeTo({pitch: on ? 60 : 0, duration:800});
+      } else if(b.id === "btnLocate"){
+        if(!("geolocation" in navigator)) return locateToast("This browser can't share your location.");
+        if(!window.isSecureContext) return locateToast("Location only works on the secure (https) version of this site.");
+        // First tap finds and follows you; tapping again while on stops following and hides the dot.
+        if(b.getAttribute("aria-pressed") === "true"){ geolocate.trigger(); if(geolocate._watchState !== "OFF") geolocate.trigger(); setLocBtn(false, false); }
+        else { setLocBtn(true, true); geolocate.trigger(); }
       } else if(b.id === "btnHome"){
         selected = null; render();
         map.fitBounds([[143.8,-38.75],[145.7,-38.2]], {padding:30, pitch:45, bearing:0, duration:1200});
