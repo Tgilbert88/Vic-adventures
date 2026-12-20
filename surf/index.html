@@ -349,18 +349,20 @@ const map = new maplibregl.Map({
       dem: {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13, attribution:"Terrain: Mapzen / AWS Terrain Tiles"},
       hs: {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13},
     },
+    // Default: the same terrain map as the camping and snorkelling apps (Esri topo with shaded relief), flat.
+    // "Aerial" swaps in satellite imagery; "3D" tilts the map over real terrain.
     layers: [
-      {id:"sat", type:"raster", source:"sat"},
-      {id:"topo", type:"raster", source:"topo", layout:{visibility:"none"}},
-      {id:"hill", type:"hillshade", source:"hs", layout:{visibility:"none"}, paint:{"hillshade-exaggeration":0.35, "hillshade-shadow-color":"#3a3a3a"}},
-      {id:"places", type:"raster", source:"places"},
+      {id:"sat", type:"raster", source:"sat", layout:{visibility:"none"}},
+      {id:"topo", type:"raster", source:"topo"},
+      // Shadows only (no white highlights), so it darkens slopes like the other apps' blended hillshade.
+      {id:"hill", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":0.45, "hillshade-shadow-color":"rgba(40,40,40,0.85)", "hillshade-highlight-color":"rgba(255,255,255,0)", "hillshade-accent-color":"rgba(0,0,0,0.2)"}},
+      {id:"places", type:"raster", source:"places", layout:{visibility:"none"}},
     ],
     sky: {"sky-color":"#8dbbd8", "horizon-color":"#dfeaf0", "fog-color":"#e8eff2", "sky-horizon-blend":0.6, "horizon-fog-blend":0.6, "fog-ground-blend":0.4},
-    terrain: {source:"dem", exaggeration:1.5},
   },
   bounds: [[143.8, -38.75], [145.7, -38.2]],
   fitBoundsOptions: {padding:30},
-  pitch: 45, maxPitch: 80,
+  pitch: 0, maxPitch: 80,
   pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5), fadeDuration: 0,
   attributionControl: {compact:true, customAttribution:'Forecast <a href="https://open-meteo.com/">Open-Meteo</a>'},
 });
@@ -393,9 +395,9 @@ class ViewControl {
     const el = this.el = document.createElement("div");
     el.className = "maplibregl-ctrl mapctl";
     el.innerHTML = `<div class="seg" role="group" aria-label="Basemap">
-        <button type="button" data-base="sat" aria-pressed="true">Satellite</button>
-        <button type="button" data-base="topo" aria-pressed="false">Terrain</button></div>
-      <div class="seg"><button type="button" id="btn3d" aria-pressed="true" title="Tilt the map to see cliffs, points and reefs in 3D">3D</button>
+        <button type="button" data-base="topo" aria-pressed="true">Map</button>
+        <button type="button" data-base="sat" aria-pressed="false" title="Aerial photos, to see reefs, points and sandbanks">Aerial</button></div>
+      <div class="seg"><button type="button" id="btn3d" aria-pressed="false" title="Tilt the map to see cliffs, points and reefs in 3D">3D</button>
         <button type="button" id="btnHome" title="Show the whole coast">All</button></div>
       <div class="seg"><button type="button" id="btnLocate" aria-pressed="false" title="Show where you are on the map"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>Locate me</button></div>`;
     el.addEventListener("click", e=>{
@@ -420,7 +422,7 @@ class ViewControl {
         else { setLocBtn(true, true); geolocate.trigger(); }
       } else if(b.id === "btnHome"){
         selected = null; render();
-        map.fitBounds([[143.8,-38.75],[145.7,-38.2]], {padding:30, pitch:45, bearing:0, duration:1200});
+        map.fitBounds([[143.8,-38.75],[145.7,-38.2]], {padding:30, pitch: is3D() ? 45 : 0, bearing:0, duration:1200});
       }
     });
     return el;
@@ -504,6 +506,98 @@ function setWind(el, marker, spd, dir, rating){
   el.style.visibility = "";
 }
 
+// ---------- Swell and wind field: more arrows as you zoom in ----------
+// Once zoomed in, a grid of extra arrows is laid over the sea in view, so you can read swell and wind along any
+// stretch of coast, not just at the named breaks. The grid is in screen pixels, so zooming in packs more arrows
+// into the same stretch of coast. Swell is blended from the nearby offshore points and wind from the nearest breaks.
+const FIELD_MIN_ZOOM = 10.5, FIELD_GAP = 115, FIELD_MAX = 45;
+// Port Phillip and Western Port are sheltered from ocean swell, so no swell arrows are drawn inside them.
+const BAYS = [
+  [[144.36,-38.10],[144.40,-38.24],[144.55,-38.265],[144.64,-38.285],[144.66,-38.30],[144.72,-38.33],[144.80,-38.375],[144.88,-38.385],[144.96,-38.38],[145.05,-38.30],[145.12,-38.15],[145.10,-37.80],[144.40,-37.80]],
+  [[145.00,-38.36],[145.06,-38.40],[145.10,-38.435],[145.17,-38.455],[145.25,-38.455],[145.35,-38.47],[145.45,-38.50],[145.55,-38.52],[145.60,-38.40],[145.55,-38.20],[145.20,-38.10],[145.00,-38.20]],
+];
+function inPoly(x, y, p){
+  let inside = false;
+  for(let i=0, j=p.length-1; i<p.length; j=i++){
+    const [xi,yi] = p[i], [xj,yj] = p[j];
+    if((yi > y) !== (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// Sea or land, from the same elevation tiles as the 3D terrain (sea is at or below 0 m).
+const DEM_Z = 12, demTiles = new Map();
+function demTile(x, y){
+  const k = x + "/" + y;
+  if(!demTiles.has(k)) demTiles.set(k, new Promise(res=>{
+    const img = new Image(); img.crossOrigin = "anonymous";
+    img.onload = ()=>{ const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(img,0,0); res(g.getImageData(0,0,256,256).data); };
+    img.onerror = ()=>res(null);
+    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${DEM_Z}/${x}/${y}.png`;
+  }));
+  return demTiles.get(k);
+}
+async function isSea(lon, lat){
+  const n = 2**DEM_Z, r = lat*Math.PI/180;
+  const px = (lon+180)/360*n*256, py = (1 - Math.log(Math.tan(r) + 1/Math.cos(r))/Math.PI)/2*n*256;
+  const tx = Math.floor(px/256), ty = Math.floor(py/256), d = await demTile(tx, ty);
+  if(!d) return false;
+  const i = ((Math.floor(py) - ty*256)*256 + (Math.floor(px) - tx*256))*4;
+  return d[i]*256 + d[i+1] + d[i+2]/256 - 32768 <= 0;
+}
+// Inverse-distance blend; directions are averaged as vectors so 350° and 10° give 0°, not 180°.
+function blend(points, lon, lat, take){
+  let wSum = 0, x = 0, y = 0, a = 0, b = 0;
+  points.map(p=>({p, d:Math.max(dist({lat,lon}, p), 0.005)})).sort((m,n)=>m.d-n.d).slice(0,3).forEach(({p,d})=>{
+    const v = take(p); if(!v) return;
+    const w = 1/(d*d), rad = v.dir*Math.PI/180;
+    wSum += w; a += w*v.val; b += w*(v.extra ?? 0); x += w*Math.sin(rad); y += w*Math.cos(rad);
+  });
+  if(!wSum) return null;
+  return {val:a/wSum, extra:b/wSum, dir:(Math.atan2(x,y)*180/Math.PI + 360) % 360};
+}
+let field = [], fieldToken = 0;
+function clearField(){ field.forEach(f=>{ f.swell.remove(); f.wind && f.wind.remove(); }); field = []; }
+async function buildField(){
+  const token = ++fieldToken;
+  if(!DATA || map.getZoom() < FIELD_MIN_ZOOM){ clearField(); return; }
+  const {clientWidth:W, clientHeight:H} = map.getContainer();
+  const spots = SPOTS.map(s=>map.project([s.lon, s.lat]));
+  const cand = [];
+  for(let row=0, y=FIELD_GAP/2; y<H; y+=FIELD_GAP, row++){
+    for(let col=0, x=FIELD_GAP/2 + (row%2)*FIELD_GAP/2; x<W; x+=FIELD_GAP, col++){
+      const ll = map.unproject([x, y]);
+      if(ll.lat < -39.3 || ll.lat > -37.9 || ll.lng < 143.4 || ll.lng > 146.1) continue;   // also skips sky in 3D
+      if(BAYS.some(p=>inPoly(ll.lng, ll.lat, p))) continue;
+      if(spots.some(p=>Math.hypot(p.x-x, p.y-y) < 70)) continue;                        // leave room around the breaks
+      cand.push({lon:ll.lng, lat:ll.lat, wind:(row+col)%2 === 0});
+    }
+  }
+  const sea = await Promise.all(cand.map(c=>isSea(c.lon, c.lat)));
+  if(token !== fieldToken) return;                                                       // the map moved again meanwhile
+  clearField();
+  const opt = {rotationAlignment:"map", pitchAlignment:"map", opacityWhenCovered:"0.85"};
+  cand.filter((c,i)=>sea[i]).slice(0, FIELD_MAX).forEach(c=>{
+    const swellEl = flowEl("swell","field"), windEl = c.wind ? flowEl("wind","field") : null;
+    field.push({...c, swellEl, windEl,
+      swell: new maplibregl.Marker({element:swellEl, ...opt}).setLngLat([c.lon,c.lat]).addTo(map),
+      wind: windEl ? new maplibregl.Marker({element:windEl, ...opt}).setLngLat([c.lon,c.lat]).addTo(map) : null});
+  });
+  updateField();
+}
+function updateField(){
+  if(!DATA) return;
+  field.forEach(f=>{
+    const sw = blend(REFS, f.lon, f.lat, r=>{ const m = DATA.marine[REFS.indexOf(r)]; return m.sw[hour] == null ? null : {val:m.sw[hour], dir:m.swd[hour], extra:m.swp[hour]}; });
+    if(sw) setSwell(f.swellEl, f.swell, sw.val, sw.dir, sw.extra, 0); else f.swellEl.style.visibility = "hidden";
+    if(!f.windEl) return;
+    const w = DATA.wind && blend(SPOTS, f.lon, f.lat, s=>{ const x = DATA.wind[s.i]; return x.spd[hour] == null ? null : {val:x.spd[hour], dir:x.dir[hour]}; });
+    // Between breaks there's no beach to be offshore or onshore to, so wind arrows are coloured by strength.
+    if(w) setWind(f.windEl, f.wind, w.val, w.dir, w.val <= 15 ? "good" : w.val <= 25 ? "fair" : "poor"); else f.windEl.style.visibility = "hidden";
+  });
+}
+let fieldTimer = null;
+map.on("moveend", ()=>{ clearTimeout(fieldTimer); fieldTimer = setTimeout(buildField, 120); });
+
 // ---------- Render ----------
 function render(){
   if(!DATA) return;
@@ -530,6 +624,7 @@ function render(){
   });
   document.getElementById("counts").innerHTML =
     `<span class="chip"><i class="dot g"></i>${tally.good} good</span><span class="chip"><i class="dot f"></i>${tally.fair} fair</span><span class="chip"><i class="dot p"></i>${tally.poor} poor</span>`;
+  updateField();
   renderTime();
   selected == null ? renderList(evals) : renderSpot(SPOTS[selected]);
 }
@@ -583,7 +678,7 @@ function renderList(evals){
       <div><i class="dot f"></i>Fair: a bit small or big, or cross-shore wind</div>
       <div><i class="dot p"></i>Poor: flat, maxed out, or onshore wind</div>
       <div style="flex-wrap:wrap">Swell: moving wave crests, coloured by swell size: ${[["#1e6fd9","under 0.5 m (flat)"],["#1fa84f","0.5–1.8 m (moderate)"],["#f0a020","1.8–2.5 m"],["#d7261e","over 2.5 m (very large)"]].map(([c,t])=>`<span style="display:inline-flex;align-items:center;gap:4px"><svg width="22" height="12" aria-hidden="true"><path d="M2 10 Q11 0 20 10" fill="none" stroke="${c}" stroke-width="3.5"/></svg>${t}</span>`).join(" ")}</div>
-      <div><svg width="26" height="14" aria-hidden="true"><path d="M2 7h20M17 3l5 4-5 4" fill="none" stroke="#555" stroke-width="2.5"/></svg>Wind: moving arrows, white = good, amber = fair, red = poor</div>
+      <div><svg width="26" height="14" aria-hidden="true"><path d="M2 7h20M17 3l5 4-5 4" fill="none" stroke="#555" stroke-width="2.5"/></svg>Wind: moving arrows, white = good, amber = fair, red = poor. Zoom in for more arrows along the coast; between breaks, wind arrows are coloured by strength (white under 15 km/h, amber to 25, red above).</div>
       <div><span class="board long">Longboard waves</span> under about 1.1 m &nbsp;<span class="board short">Shortboard waves</span> above</div>
     </div>
     <p class="note">Swell and wave height: Open-Meteo Marine at offshore points. Wind: Open-Meteo forecast at each break. Surf size is estimated from swell height, direction and period, and each break's exposure, so treat it as a guide. Break locations are approximate. Fetched ${DATA.fetched.toLocaleTimeString("en-AU",{hour:"numeric",minute:"2-digit"})}.</p>`;
@@ -636,11 +731,12 @@ function select(i){
   selected = i;
   const s = SPOTS[i];
   render();
-  // Fly in from the sea side, looking towards the break, so the swell arrows run towards you and onto the reef.
-  map.flyTo({center:[s.lon,s.lat], zoom:14.6, pitch:62, bearing:(s.face+180)%360, duration:2200, essential:true});
-  document.getElementById("btn3d").setAttribute("aria-pressed", true);
-  try { if(!map.getTerrain()) map.setTerrain({source:"dem", exaggeration:1.5}); } catch(e) {}
+  // In 3D, fly in from the sea side looking towards the break, so the swell arrows run towards you and onto the reef.
+  // On the flat map, just zoom in on it.
+  if(is3D()) map.flyTo({center:[s.lon,s.lat], zoom:14.6, pitch:62, bearing:(s.face+180)%360, duration:2200, essential:true});
+  else map.flyTo({center:[s.lon,s.lat], zoom:14, pitch:0, bearing:0, duration:1800, essential:true});
 }
+function is3D(){ const b = document.getElementById("btn3d"); return !!b && b.getAttribute("aria-pressed") === "true"; }
 
 // ---------- Time controls ----------
 function stopPlay(){ clearInterval(playTimer); playTimer = null; document.getElementById("playBtn").setAttribute("aria-pressed", false); }
