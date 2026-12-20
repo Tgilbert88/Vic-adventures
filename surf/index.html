@@ -401,7 +401,7 @@ class ViewControl {
         <button type="button" data-base="sat" aria-pressed="false" title="Aerial photos, to see reefs, points and sandbanks">Aerial</button></div>
       <div class="seg"><button type="button" id="btn3d" aria-pressed="false" title="Tilt the map to see cliffs, points and reefs in 3D">3D</button>
         <button type="button" id="btnHome" title="Show the whole coast">All</button></div>
-      <div class="seg"><button type="button" id="btnLocate" aria-pressed="false" title="Show where you are on the map"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>Locate me</button></div>`;
+      <div class="seg"><button type="button" id="btnLocate" aria-pressed="false" aria-label="Locate me" title="Show where you are on the map"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button></div>`;
     el.addEventListener("click", e=>{
       const b = e.target.closest("button"); if(!b) return;
       if(b.dataset.base){
