@@ -4,7 +4,8 @@ Three trip-planning maps behind one Camping / Snorkelling / Surfing toggle.
 
 - **Camping** (`camp/`): Parks Victoria and Great Otway campgrounds with a 4-day forecast in 4-hour steps, plain-English regional summaries, a 7-day outlook, and live Parks Victoria site availability.
 - **Snorkelling** (`snorkel/`): shore dive and snorkel sites around Melbourne, Port Phillip, Western Port and the Surf Coast, rated good, marginal or poor from wind, swell and tide for the next 4 days.
-- **Surfing** (`surf/`): 26 surf breaks from Lorne to Cape Paterson on a 3D satellite map, with moving swell and wind arrows, swell and wave height, a good / fair / poor rating, and a longboard or shortboard call, for the next 4 days.
+- **Surfing** (`surf/`): 42 surf breaks from Wye River to Cape Paterson, with moving swell and wind arrows (more appear as you zoom in), swell and wave height, a good / fair / poor rating and a longboard or shortboard call, for the next 4 days. Terrain map by default, with Aerial and 3D options.
+- **Wildlife** (`wildlife/`): press Locate me (or tap the map) for the top 10 species recorded nearby, plus birds, mammals, reptiles and frogs, trees and plants, marine life (on the coast), insects and fungi. Tap a species for photos, how to identify it and facts. Also has short History and Geology summaries for the area. Species come from iNaturalist and text from Wikipedia.
 
 Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). Opening the file directly from disk won't work, because browsers block the live data requests from `file://` pages.
 
@@ -30,6 +31,8 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `snorkel/sites.js` | Dive sites, shore direction, exposure and webcams |
 | `snorkel/guide.js` | Ideal-conditions notes per site |
 | `surf/index.html` | Surfing app (3D map, MapLibre GL with AWS terrain tiles) |
+| `wildlife/index.html` | Wildlife app (species lists, details, history, geology) |
+| `wildlife/regions.js` | History and geology summaries for 16 Victorian regions |
 | `locate-leaflet.js` | "Locate me" button shared by the camping and snorkelling maps |
 | `serve.ps1` | Local preview server for Windows |
 | `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |

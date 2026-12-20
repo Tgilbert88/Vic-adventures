@@ -107,6 +107,8 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 20c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M17 3v7"/></svg>Snorkelling</button>
     <button type="button" data-app="surf" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18c3 0 4-2 6-2s3 2 6 2 4-2 8-2"/><path d="M4 14c0-6 5-10 11-10-3 2-4 5-3 8 1 2 3 2 4 1"/></svg>Surfing</button>
+    <button type="button" data-app="wildlife" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21c0-9 5-15 15-17-1 10-7 15-15 17z"/><path d="M5 21 14 11"/></svg>Wildlife</button>
   </div>
   <button type="button" class="firebtn" id="fireBtn" aria-haspopup="dialog" aria-controls="fire">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-1 1-3 0-9z"/></svg>Fire danger<span class="lvl" id="fireLvl" hidden></span></button>
@@ -116,6 +118,7 @@
   <iframe id="f-camp" title="Vic Camp Forecast" allow="geolocation" data-src="camp/"></iframe>
   <iframe id="f-snorkel" title="Melbourne Snorkel Check" allow="geolocation" data-src="snorkel/" hidden></iframe>
   <iframe id="f-surf" title="Vic Surf Check" allow="geolocation" data-src="surf/" hidden></iframe>
+  <iframe id="f-wildlife" title="Vic Wildlife and Places" allow="geolocation" data-src="wildlife/" hidden></iframe>
   <div class="fire" id="fire" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="fireTitle">
       <div class="top">
@@ -139,7 +142,7 @@
 </main>
 <script>
 // Both apps stay loaded once opened, so switching back keeps your place in each.
-const APPS = ['camp', 'snorkel', 'surf'];
+const APPS = ['camp', 'snorkel', 'surf', 'wildlife'];
 function show(app) {
   if (!APPS.includes(app)) app = 'camp';
   APPS.forEach(a => {
@@ -150,7 +153,7 @@ function show(app) {
     document.querySelector(`.toggle [data-app="${a}"]`).setAttribute('aria-pressed', on);
   });
   document.getElementById('openTab').href = `${app}/`;
-  document.title = 'Vic Outdoors · ' + {camp: 'Camping', snorkel: 'Snorkelling', surf: 'Surfing'}[app];
+  document.title = 'Vic Outdoors · ' + {camp: 'Camping', snorkel: 'Snorkelling', surf: 'Surfing', wildlife: 'Wildlife'}[app];
   if (location.hash !== '#' + app) history.replaceState(null, '', '#' + app);
   try { localStorage.setItem('vo-app', app); } catch (e) {}
   current = app;
@@ -175,6 +178,7 @@ const NEARBY = {
   camp: ['Wimmera', 'South West', 'Central', 'North East', 'West and South Gippsland', 'East Gippsland'],
   snorkel: ['Central', 'South West', 'West and South Gippsland'],
   surf: ['South West', 'Central', 'West and South Gippsland'],
+  wildlife: ['Mallee', 'Wimmera', 'Northern Country', 'North Central', 'North East', 'South West', 'Central', 'West and South Gippsland', 'East Gippsland'],
 };
 const LEVELS = ['NONE', 'MODERATE', 'HIGH', 'EXTREME', 'CATASTROPHIC'];
 const lvl = r => { r = String(r || '').toUpperCase(); return LEVELS.includes(r) ? r : 'NONE'; };
@@ -228,7 +232,7 @@ function renderFire() {
     ? `<div class="tfb">Total Fire Ban: ${bans.join(', ')}. No campfires or other fires in the open.</div>` : '';
   const near = NEARBY[current];
   const order = [...DISTRICTS].sort((a, b) => (near.includes(a.name) ? 0 : 1) - (near.includes(b.name) ? 0 : 1));
-  const tabName = { camp: 'camping', snorkel: 'snorkelling', surf: 'surfing' }[current];
+  const tabName = { camp: 'camping', snorkel: 'snorkelling', surf: 'surfing', wildlife: 'wildlife' }[current];
   const row = x => {
     const r = lvl(d.ratings[x.name]), ban = d.totalFireBan && d.totalFireBan[x.name];
     return `<div class="dist${near.includes(x.name) ? ' here' : ''}"><b>${x.name}</b><span class="badge fdr-${r}">${label(r)}${ban ? '<span class="ban">TOTAL FIRE BAN</span>' : ''}</span><span class="where">${x.where}</span></div>`;

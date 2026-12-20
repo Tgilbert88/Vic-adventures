@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vic Wildlife &amp; Places</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Same layout as the other apps: header, then map on the left and the panel on the right (stacks on phones). */
+:root{
+  --bg:#f3f2ec; --surface:#fbfaf6; --surface-2:#ffffff; --line:#d9dbd0;
+  --fg:#1f2a22; --muted:#5d6a60; --accent:#4a5d23; --accent-fg:#ffffff;
+  --f-display:"Barlow Condensed","Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--f-body);display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px 16px;background:var(--accent);color:#fff}
+.brand{display:flex;flex-direction:column;line-height:1.05;margin-right:auto}
+.brand h1{margin:0;font:700 26px/1 var(--f-display);letter-spacing:.01em}
+.brand .sub{font-size:13px;opacity:.85}
+.hbtn{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;font:600 15px/1 var(--f-display);letter-spacing:.04em;display:inline-flex;gap:6px;align-items:center}
+.hbtn svg{width:16px;height:16px}
+.hbtn:hover{background:rgba(255,255,255,.22)}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 420px}
+#map{background:#dfe7ea}
+aside{background:var(--surface);border-left:1px solid var(--line);overflow-y:auto;padding:16px 18px 24px}
+@media (max-width:820px){
+  body{height:auto}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:45vh auto}
+  aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.eyebrow{font:600 12px var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h2{font:700 26px/1.1 var(--f-display);margin:4px 0 2px}
+h3{font:600 14px var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.meta{color:var(--muted);font-size:13px}
+.big{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--accent);color:#fff;border-radius:10px;padding:12px 18px;cursor:pointer;font:700 18px/1 var(--f-display);letter-spacing:.04em;margin:14px 0 6px}
+.big svg{width:20px;height:20px}
+.intro p{margin:8px 0}
+
+/* Topic buttons */
+.topics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.topics button{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:6px 12px;cursor:pointer;font:600 14px/1.1 var(--f-display);letter-spacing:.03em;display:inline-flex;gap:5px;align-items:center}
+.topics button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.topics .sep{flex-basis:100%;height:0}
+.radius{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin-top:6px}
+.radius button{border:1px solid var(--line);background:var(--surface-2);border-radius:6px;padding:2px 8px;cursor:pointer;font-size:13px}
+.radius button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+/* Species list */
+.species{display:grid;gap:6px}
+.sp{display:grid;grid-template-columns:22px 64px minmax(0,1fr);gap:10px;align-items:center;padding:6px 8px;border-radius:10px;background:var(--surface-2);border:1px solid transparent;cursor:pointer;text-align:left;width:100%}
+.sp:hover{border-color:var(--line)}
+.sp .rank{font:700 18px var(--f-display);color:var(--muted);text-align:center}
+.sp img,.sp .noimg{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#e6e8e0}
+.sp .nm{font-weight:600;line-height:1.2}
+.sp .sci{font-size:12.5px;color:var(--muted);font-style:italic}
+.sp .cnt{font-size:12px;color:var(--muted)}
+.tag{display:inline-block;font:600 10.5px/1 var(--f-body);letter-spacing:.03em;padding:3px 6px;border-radius:4px;margin-left:4px;vertical-align:1px}
+.tag.intro{background:#fde7d4;color:#8a3b07}
+.tag.threat{background:#f7d7d2;color:#8a1c0c}
+.tag.kind{background:#e3eef3;color:#15516b}
+
+/* Species detail */
+.back{background:none;border:0;color:var(--accent);cursor:pointer;padding:0;font-size:14px}
+.photo{margin:10px 0 4px;border-radius:12px;overflow:hidden;background:#e6e8e0}
+.photo img{display:block;width:100%;max-height:340px;object-fit:cover}
+.credit{font-size:11px;color:var(--muted)}
+.thumbs{display:flex;gap:6px;margin-top:6px}
+.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:6px;cursor:pointer;opacity:.75;border:2px solid transparent}
+.thumbs img[aria-current="true"]{opacity:1;border-color:var(--accent)}
+.card{background:var(--surface-2);border-radius:10px;padding:10px 12px;margin-top:10px}
+.card h4{margin:0 0 4px;font:600 13px var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.card p{margin:0}
+.links{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+.links a{color:var(--accent);font-size:14px}
+.forces{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+.forces span{font:600 12px/1 var(--f-body);padding:5px 8px;border-radius:999px;background:#ece6d8;color:#5a4320;text-transform:capitalize}
+.para{margin:8px 0}
+.note{font-size:12px;color:var(--muted);margin-top:14px}
+.loading{color:var(--muted);padding:12px 0}
+.err{background:#f7ded8;border:1px solid #c4492f;border-radius:8px;padding:10px;font-size:14px}
+.skeleton{height:76px;border-radius:10px;background:linear-gradient(90deg,#eceee6,#f6f7f2,#eceee6);background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+
+/* Map */
+.leaflet-container{font-family:var(--f-body)}
+.here-pin{width:18px;height:18px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #fff,0 1px 6px rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Vic Wildlife &amp; Places</h1>
+    <span class="sub">Local wildlife, history and geology wherever you are</span>
+  </div>
+</header>
+<div class="app">
+  <div id="map" role="application" aria-label="Map: tap anywhere to explore that area"></div>
+  <aside id="panel" aria-live="polite"></aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../locate-leaflet.js"></script>
+<script src="regions.js"></script>
+<script>
+"use strict";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const stripTags = s => String(s ?? "").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+// First n sentences, skipping pronunciation brackets and leftover citations.
+function sentences(text, n){
+  // Drops pronunciations and measurement conversions in brackets, e.g. "(18 cm; 7 in)".
+  const t = String(text || "").replace(/\s*\([^()]*(listen|pronounced|IPA|\/|\d)[^()]*\)/g, "").replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim();
+  const parts = t.match(/[^.!?]+(?:[.!?]+["')\]]*|$)(?=\s+[A-Z(]|\s*$)/g) || [t];
+  return parts.slice(0, n).join(" ").trim();
+}
+const AU = 6744;   // iNaturalist place id for Australia: Australian common names and native/introduced status
+
+// Topics. iNaturalist groups ("iconic taxa") or taxon ids; marine is only offered near the coast.
+const TOPICS = [
+  {id:"top", label:"Top 10", icon:"⭐", q:"without_taxon_id=43584"},                                   // everything except people
+  {id:"birds", label:"Birds", icon:"🐦", q:"iconic_taxa=Aves"},
+  {id:"mammals", label:"Mammals", icon:"🦘", q:"iconic_taxa=Mammalia"},
+  {id:"reptiles", label:"Reptiles & frogs", icon:"🦎", q:"iconic_taxa=Reptilia,Amphibia"},
+  {id:"plants", label:"Trees & plants", icon:"🌿", q:"iconic_taxa=Plantae"},
+  {id:"marine", label:"Marine life", icon:"🐟", q:"taxon_id=47178,47273,47549,47534,152871,372843,47115,48271", coastal:true},
+  {id:"insects", label:"Insects & spiders", icon:"🦋", q:"iconic_taxa=Insecta,Arachnida"},
+  {id:"fungi", label:"Fungi", icon:"🍄", q:"iconic_taxa=Fungi"},
+  {sep:true},
+  {id:"history", label:"History", icon:"📜"},
+  {id:"geology", label:"Geology", icon:"🪨"},
+];
+const KIND = {Aves:"Bird", Mammalia:"Mammal", Reptilia:"Reptile", Amphibia:"Frog", Plantae:"Plant", Insecta:"Insect", Arachnida:"Spider", Fungi:"Fungus", Actinopterygii:"Fish", Mollusca:"Mollusc", Chromista:"Seaweed", Animalia:"Animal"};
+
+let place = null, topic = "top", radius = 10, marineOK = null, detail = null;
+const cache = new Map();
+
+// ---------- Map ----------
+const map = L.map("map", {zoomControl:false, minZoom:6}).setView([-37.6, 145.2], 7);
+L.control.zoom({position:"topright"}).addTo(map);
+const esri = (svc, maxZoom=19) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {maxZoom, attribution:'Tiles &copy; Esri · Species: <a href="https://www.inaturalist.org/">iNaturalist</a> · Text: <a href="https://en.wikipedia.org/">Wikipedia</a>'});
+// Same terrain basemap as the camping and snorkelling apps.
+map.createPane("shade"); map.getPane("shade").style.zIndex = 250;
+map.getPane("shade").style.mixBlendMode = "multiply"; map.getPane("shade").style.pointerEvents = "none";
+const terrain = L.layerGroup([esri("World_Topo_Map"),
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", {pane:"shade", opacity:0.45, maxZoom:16})]).addTo(map);
+L.control.layers({"Terrain": terrain, "Satellite": esri("World_Imagery")}, null, {position:"topright"}).addTo(map);
+const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", zoom:12, onLocate: ll => setPlace(ll.lat, ll.lng, true)}) : null;
+let pin = null, ring = null;
+map.on("click", e => setPlace(e.latlng.lat, e.latlng.lng, false));
+function locate(){
+  if(!loc) return;
+  loc.stop(); loc.locate();
+}
+
+// ---------- Choosing a place ----------
+async function setPlace(lat, lon, mine){
+  const {region} = regionFor(lat, lon);
+  place = {lat, lon, mine, region, town:null, townWiki:null};
+  marineOK = null; detail = null;
+  if(topic === "marine") topic = "top";   // the new spot may be inland
+  if(pin){ pin.remove(); ring.remove(); }
+  if(!mine) pin = L.marker([lat, lon], {icon:L.divIcon({className:"", iconSize:[18,18], iconAnchor:[9,9], html:'<div class="here-pin"></div>'}), keyboard:false}).addTo(map);
+  else pin = L.layerGroup().addTo(map);
+  ring = L.circle([lat, lon], {radius:radius*1000, color:"#4a5d23", weight:1.5, fill:false, dashArray:"4 4", interactive:false}).addTo(map);
+  if(!mine) map.flyToBounds(ring.getBounds(), {padding:[20,20], duration:0.8});
+  try { localStorage.setItem("vo-wild-place", JSON.stringify({lat, lon})); } catch(e) {}
+  render();
+  findTown(lat, lon).then(t => { if(place && place.lat === lat){ place.town = t; render(); } });
+  checkMarine(lat, lon);
+}
+
+// Marine life is only offered when the sea is within the search radius (snails and fish live inland too).
+// Sea is found from elevation tiles: the sea reads 0 m or less, while inland lakes sit above sea level.
+const demCache = new Map();
+function demTile(z, x, y){
+  const k = `${z}/${x}/${y}`;
+  if(!demCache.has(k)) demCache.set(k, new Promise(res => {
+    const img = new Image(); img.crossOrigin = "anonymous";
+    img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(img, 0, 0); res(g.getImageData(0, 0, 256, 256).data); };
+    img.onerror = () => res(null);
+    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${k}.png`;
+  }));
+  return demCache.get(k);
+}
+async function isSea(lon, lat){
+  const z = 11, n = 2**z, r = lat*Math.PI/180;
+  const px = (lon+180)/360*n*256, py = (1 - Math.log(Math.tan(r) + 1/Math.cos(r))/Math.PI)/2*n*256;
+  const tx = Math.floor(px/256), ty = Math.floor(py/256), d = await demTile(z, tx, ty);
+  if(!d) return false;
+  const i = ((Math.floor(py) - ty*256)*256 + (Math.floor(px) - tx*256))*4;
+  return d[i]*256 + d[i+1] + d[i+2]/256 - 32768 <= 0;
+}
+async function checkMarine(lat, lon){
+  const pts = [[lat, lon]];
+  for(const f of [0.33, 0.66, 1]) for(let a = 0; a < 360; a += 30){
+    const km = radius*f, rad = a*Math.PI/180;
+    pts.push([lat + km/111*Math.cos(rad), lon + km/(111*Math.cos(lat*Math.PI/180))*Math.sin(rad)]);
+  }
+  const sea = (await Promise.all(pts.map(([a, b]) => isSea(b, a)))).some(Boolean);
+  if(!place || place.lat !== lat) return;
+  if(!sea){ marineOK = false; if(topic === "marine") topic = "top"; render(); return; }
+  getSpecies("marine").then(r => { if(place && place.lat === lat){ marineOK = r.total >= 5; render(); } }).catch(() => {});
+}
+
+// Nearest town or suburb: Wikipedia's location search, keeping articles titled "<Name>, Victoria".
+async function findTown(lat, lon){
+  try {
+    const u = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=10000&gslimit=50&format=json&origin=*`;
+    const j = await (await fetch(u)).json();
+    const hit = (j.query?.geosearch || []).find(p => /, Victoria$/.test(p.title) && !/(railway station|Football|Shire|electoral|Rural City|City of)/i.test(p.title));
+    return hit ? {name: hit.title.replace(/, Victoria$/, ""), title: hit.title, km: hit.dist/1000} : null;
+  } catch(e){ return null; }
+}
+
+// ---------- Data ----------
+async function getSpecies(id){
+  const t = TOPICS.find(x => x.id === id);
+  const key = `${id}|${place.lat.toFixed(3)}|${place.lon.toFixed(3)}|${radius}`;
+  if(cache.has(key)) return cache.get(key);
+  const p = (async () => {
+    const u = `https://api.inaturalist.org/v1/observations/species_counts?lat=${place.lat}&lng=${place.lon}&radius=${radius}&quality_grade=research&${t.q}&per_page=10&locale=en&preferred_place_id=${AU}`;
+    const r = await fetch(u);
+    if(!r.ok) throw new Error("iNaturalist " + r.status);
+    const j = await r.json();
+    return {total: j.total_results, list: j.results.map(x => ({count:x.count, ...x.taxon}))};
+  })();
+  cache.set(key, p);
+  p.catch(() => cache.delete(key));
+  return p;
+}
+async function getTaxon(id){
+  const key = "taxon|" + id;
+  if(!cache.has(key)) cache.set(key, fetch(`https://api.inaturalist.org/v1/taxa/${id}?locale=en&preferred_place_id=${AU}`).then(r => r.json()).then(j => j.results[0]));
+  return cache.get(key);
+}
+// Wikipedia article as plain text, split into sections.
+async function getWiki(title){
+  const key = "wiki|" + title;
+  if(!cache.has(key)) cache.set(key, (async () => {
+    const u = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(title)}&format=json&origin=*`;
+    const j = await (await fetch(u)).json();
+    const pg = Object.values(j.query?.pages || {})[0];
+    if(!pg || pg.missing !== undefined || !pg.extract) return null;
+    const secs = {intro: ""}; let cur = "intro";
+    for(const line of pg.extract.split("\n")){
+      const m = line.match(/^(=+)\s*(.+?)\s*=+$/);
+      if(m){ if(m[1].length === 2) cur = m[2].toLowerCase(); continue; }
+      secs[cur] = (secs[cur] || "") + line + " ";
+    }
+    return {title: pg.title, secs};
+  })());
+  return cache.get(key);
+}
+const wikiTitle = url => url ? decodeURIComponent(url.split("/wiki/")[1] || "").replace(/_/g, " ") : null;
+
+// ---------- Render ----------
+const P = () => document.getElementById("panel");
+function render(){
+  if(!place) return renderIntro();
+  if(detail) return renderDetail(detail);
+  const r = place.region;
+  const where = place.town ? `${place.town.name}${place.town.km > 1.5 ? ` (${place.town.km.toFixed(0)} km away)` : ""}` : (place.mine ? "Your location" : "Selected spot");
+  const topics = TOPICS.filter(t => !t.coastal || marineOK).map(t => t.sep ? '<span class="sep"></span>'
+    : `<button type="button" data-t="${t.id}" aria-pressed="${t.id === topic}"><span aria-hidden="true">${t.icon}</span>${t.label}</button>`).join("");
+  P().innerHTML = `
+    <div class="eyebrow">${esc(r.name)}</div>
+    <h2>${esc(where)}</h2>
+    <div class="meta">${place.mine ? "Near you" : "Tapped on the map"} · ${place.lat.toFixed(3)}, ${place.lon.toFixed(3)}</div>
+    <nav class="topics" aria-label="What to show">${topics}</nav>
+    ${["history","geology"].includes(topic) ? "" : `<div class="radius">Within <span role="group" aria-label="Search radius">${[5,10,25].map(k => `<button type="button" data-r="${k}" aria-pressed="${k === radius}">${k} km</button>`).join(" ")}</span></div>`}
+    <div id="body"></div>`;
+  P().querySelectorAll("[data-t]").forEach(b => b.onclick = () => { topic = b.dataset.t; render(); });
+  P().querySelectorAll("[data-r]").forEach(b => b.onclick = () => { radius = +b.dataset.r; ring.setRadius(radius*1000); map.flyToBounds(ring.getBounds(), {padding:[20,20], duration:0.6}); checkMarine(place.lat, place.lon); render(); });
+  if(topic === "history") return renderHistory();
+  if(topic === "geology") return renderGeology();
+  renderList();
+}
+
+function renderIntro(){
+  P().innerHTML = `<div class="intro">
+    <div class="eyebrow">Explore</div>
+    <h2>What lives here, and how did this place come to be?</h2>
+    <p>Press <b>Locate me</b> to see the plants and animals most often recorded around you, with photos, tips on telling them apart and a few facts. You'll also get a short history of the area and how its landscape formed.</p>
+    <button type="button" class="big" id="introLocate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>Locate me</button>
+    <p class="meta">Or tap anywhere on the map to explore that area instead.</p>
+    <p class="note">Species lists come from sightings people have shared on iNaturalist, so they show what's most often seen and photographed, not a full survey. Your location is sent to iNaturalist and Wikipedia to look things up, and isn't stored anywhere else.</p></div>`;
+  document.getElementById("introLocate").onclick = locate;
+}
+
+async function renderList(){
+  const body = document.getElementById("body"), t = TOPICS.find(x => x.id === topic), at = place;
+  body.innerHTML = `<h3>${topic === "top" ? "Top 10 local species" : `Top ${esc(t.label.toLowerCase())}`}</h3><div class="species">${'<div class="skeleton"></div>'.repeat(4)}</div>`;
+  let res;
+  try { res = await getSpecies(topic); }
+  catch(e){ if(at === place) body.innerHTML = `<div class="err">Couldn't reach iNaturalist just now. Check your connection and try again.</div>`; return; }
+  if(at !== place || t.id !== topic) return;
+  if(!res.list.length){ body.innerHTML = `<h3>${esc(t.label)}</h3><p class="meta">No ${esc(t.label.toLowerCase())} have been recorded on iNaturalist within ${radius} km. Try a bigger radius.</p>`; return; }
+  body.innerHTML = `<h3>${topic === "top" ? "Top 10 local species" : `Top ${esc(t.label.toLowerCase())}`}</h3>
+    <div class="species">${res.list.map((s, i) => `
+      <button type="button" class="sp" data-id="${s.id}">
+        <span class="rank">${i+1}</span>
+        ${s.default_photo ? `<img src="${esc(s.default_photo.square_url)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
+        <span><span class="nm">${esc(s.preferred_common_name || s.name)}</span>${topic === "top" && KIND[s.iconic_taxon_name] ? `<span class="tag kind">${KIND[s.iconic_taxon_name]}</span>` : ""}${s.establishment_means?.establishment_means === "introduced" ? '<span class="tag intro">Introduced</span>' : ""}
+          <div class="sci">${esc(s.name)}</div>
+          <div class="cnt">${s.count.toLocaleString()} sighting${s.count === 1 ? "" : "s"} within ${radius} km</div></span>
+      </button>`).join("")}</div>
+    <p class="note">Ranked by how often each species has been recorded on iNaturalist within ${radius} km. ${res.total.toLocaleString()} ${topic === "top" ? "species" : esc(t.label.toLowerCase())} recorded here in total.</p>`;
+  body.querySelectorAll(".sp").forEach(b => b.onclick = () => { detail = res.list.find(s => s.id === +b.dataset.id); render(); P().scrollTop = 0; });
+}
+
+async function renderDetail(s){
+  const name = s.preferred_common_name || s.name;
+  P().innerHTML = `<button type="button" class="back" id="back">← Back to the list</button>
+    <div class="eyebrow" style="margin-top:10px">${esc(KIND[s.iconic_taxon_name] || "Species")} · ${esc(place.region.name)}</div>
+    <h2>${esc(name)}</h2>
+    <div class="meta"><i>${esc(s.name)}</i>${s.establishment_means?.establishment_means === "introduced" ? '<span class="tag intro">Introduced to Australia</span>' : s.establishment_means?.establishment_means === "endemic" ? '<span class="tag kind">Found only in Australia</span>' : ""}</div>
+    <div class="photo"><img id="mainPhoto" src="${esc(s.default_photo?.medium_url || "")}" alt="${esc(name)}"></div>
+    <div class="credit" id="credit">${esc(s.default_photo?.attribution || "")}</div>
+    <div class="thumbs" id="thumbs"></div>
+    <div id="info"><div class="loading">Looking up identification tips and facts…</div></div>`;
+  document.getElementById("back").onclick = () => { detail = null; render(); };
+  const at = detail;
+  const [tx, wiki] = await Promise.all([getTaxon(s.id).catch(() => null), getWiki(wikiTitle(s.wikipedia_url) || s.name).catch(() => null)]);
+  if(at !== detail) return;
+  // Extra photos to flick through.
+  const photos = (tx?.taxon_photos || []).slice(0, 5).map(p => p.photo);
+  if(photos.length > 1){
+    const th = document.getElementById("thumbs");
+    th.innerHTML = photos.map((p, i) => `<img src="${esc(p.square_url)}" alt="Photo ${i+1} of ${esc(name)}" data-i="${i}" aria-current="${i === 0}">`).join("");
+    th.querySelectorAll("img").forEach(im => im.onclick = () => {
+      const p = photos[+im.dataset.i];
+      document.getElementById("mainPhoto").src = p.medium_url; document.getElementById("credit").textContent = p.attribution;
+      th.querySelectorAll("img").forEach(x => x.setAttribute("aria-current", x === im));
+    });
+  }
+  const secs = wiki?.secs || {};
+  const idKey = Object.keys(secs).find(k => /^(description|identification|appearance|morphology|characteristics|physical description)/.test(k));
+  const factsSrc = stripTags(tx?.wikipedia_summary) || secs.intro || "";
+  const habitatKey = Object.keys(secs).find(k => /^(distribution|habitat|range|distribution and habitat|ecology)/.test(k));
+  const behaviourKey = Object.keys(secs).find(k => /^(behaviou?r|diet|feeding|breeding|reproduction|behaviour and ecology|ecology)/.test(k) && k !== habitatKey);
+  const status = (tx?.conservation_statuses || []).find(c => /victoria/i.test(c.place?.name || "")) || (tx?.conservation_statuses || []).find(c => /australia/i.test(c.place?.name || "")) || (tx?.conservation_statuses || []).find(c => !c.place);
+  const threatened = status && !/^(LC|least concern|secure)$/i.test(status.status_name || status.status || "");
+  const facts = [sentences(factsSrc, 3), behaviourKey ? sentences(secs[behaviourKey], 2) : ""].filter(Boolean);
+  document.getElementById("info").innerHTML = `
+    ${idKey ? `<div class="card"><h4>How to identify</h4><p>${esc(sentences(secs[idKey], 4))}</p></div>` : ""}
+    ${facts.length ? `<div class="card"><h4>Facts</h4>${facts.map(f => `<p class="para">${esc(f)}</p>`).join("")}</div>` : ""}
+    ${habitatKey ? `<div class="card"><h4>Where it lives</h4><p>${esc(sentences(secs[habitatKey], 2))}</p></div>` : ""}
+    ${status ? `<div class="card"><h4>Conservation status</h4><p>${esc((status.status_name || status.status || "").replace(/^\w/, c => c.toUpperCase()))}${threatened ? '<span class="tag threat">Of concern</span>' : ""} <span class="meta">(${esc(status.authority || status.place?.name || "")})</span></p></div>` : ""}
+    ${!idKey && !facts.length ? `<p class="meta">No summary is available for this species yet.</p>` : ""}
+    <p class="meta" style="margin-top:10px">${s.count.toLocaleString()} sightings recorded within ${radius} km of here.</p>
+    <div class="links">
+      <a href="https://www.inaturalist.org/taxa/${s.id}" target="_blank" rel="noopener">iNaturalist page</a>
+      ${wiki ? `<a href="https://en.wikipedia.org/wiki/${encodeURIComponent(wiki.title.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia</a>` : ""}
+      <a href="https://www.inaturalist.org/observations?taxon_id=${s.id}&lat=${place.lat}&lng=${place.lon}&radius=${radius}" target="_blank" rel="noopener">Sightings near here</a>
+    </div>
+    <p class="note">Summaries are shortened from Wikipedia. Photos are from iNaturalist, credited to each photographer.</p>`;
+}
+
+async function renderHistory(){
+  const r = place.region, body = document.getElementById("body"), at = place;
+  body.innerHTML = `<h3>History of the ${esc(r.name)} area</h3>${r.history.map(p => `<p class="para">${esc(p)}</p>`).join("")}
+    <div id="townHist"></div>
+    <p class="note">A short general summary. Traditional Owner groups are named as recognised in Victoria; their Country does not follow modern boundaries.</p>`;
+  if(!place.town) { await new Promise(res => setTimeout(res, 1500)); if(at !== place || topic !== "history" || !place.town) return; }
+  const w = await getWiki(place.town.title).catch(() => null);
+  if(at !== place || topic !== "history" || !w) return;
+  const key = Object.keys(w.secs).find(k => /^history/.test(k));
+  const text = key ? sentences(w.secs[key], 4) : sentences(w.secs.intro, 2);
+  if(!text) return;
+  document.getElementById("townHist").innerHTML = `<div class="card"><h4>${esc(place.town.name)}</h4><p>${esc(text)}</p>
+    <div class="links" style="margin-top:6px"><a href="https://en.wikipedia.org/wiki/${encodeURIComponent(w.title.replace(/ /g, "_"))}" target="_blank" rel="noopener">More on Wikipedia</a></div></div>`;
+}
+
+function renderGeology(){
+  const r = place.region;
+  document.getElementById("body").innerHTML = `<h3>How the ${esc(r.name)} landscape formed</h3>
+    <div class="forces" aria-label="What shaped this land">${r.forces.map(f => `<span>${esc(f)}</span>`).join("")}</div>
+    ${r.geology.map(p => `<p class="para">${esc(p)}</p>`).join("")}
+    <div class="links"><a href="https://earthresources.vic.gov.au/geology-exploration/maps-reports-data/geovic" target="_blank" rel="noopener">GeoVic geology maps</a></div>
+    <p class="note">A short general summary for the wider region; local rocks can differ.</p>`;
+}
+
+// Start where you left off, or with the intro.
+try { const s = JSON.parse(localStorage.getItem("vo-wild-place") || "null"); if(s) setPlace(s.lat, s.lon, false); else render(); } catch(e) { render(); }
+if(!place) renderIntro();
+</script>
+</body>
+</html>

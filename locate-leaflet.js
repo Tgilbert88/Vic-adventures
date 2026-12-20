@@ -50,7 +50,11 @@
           .bindTooltip('You are here', { direction: 'top', offset: [0, -10] }).addTo(map);
       } else { dot.setLatLng(ll); ring.setLatLng(ll).setRadius(acc); }
       dot.setTooltipContent(`You are here (within ${acc >= 1000 ? (acc / 1000).toFixed(1) + ' km' : acc + ' m'})`);
-      if (first) { first = false; map.flyTo(ll, Math.max(map.getZoom(), opts.zoom || 11), { duration: 1.2 }); }
+      if (first) {
+        first = false;
+        if (opts.fly !== false) map.flyTo(ll, Math.max(map.getZoom(), opts.zoom || 11), { duration: 1.2 });
+        if (opts.onLocate) opts.onLocate(L.latLng(ll), acc);   // lets an app react to the first fix
+      }
     };
     const onError = err => {
       const msg = err.code === 1
@@ -80,5 +84,7 @@
       },
     });
     new Ctl().addTo(map);
+    // Handle so a page can start locating from its own button too.
+    return { locate: () => { if (watchId == null) start(); }, stop: () => { if (watchId != null) stop(); } };
   };
 })();
