@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hiking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../ui/sheet.css">
+<style>
+.row.walk{grid-template-columns:6px minmax(0,1fr) auto;padding:9px 10px}
+.row.walk .bar{width:6px;align-self:stretch;border-radius:3px}
+.row .len{text-align:right;font-weight:900;white-space:nowrap}
+.row .len small{display:block;font-weight:700;color:var(--muted);font-size:11.5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stats div{background:var(--card);border-radius:12px;padding:8px 10px}
+.stats b{display:block;font:900 19px/1.1 var(--f)}
+.stats small{color:var(--muted);font-size:12px;font-weight:700}
+.profile svg{display:block;width:100%;height:110px}
+table.fc{width:100%;border-collapse:collapse;font-size:13px}
+table.fc th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:2px 4px}
+table.fc td{padding:6px 4px;border-top:1px solid var(--line)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns a{background:var(--ink);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:9px 14px;border-radius:999px}
+.btns a.alt{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:4px 0 6px}
+.key span{display:inline-flex;align-items:center;gap:5px}
+.key i{width:16px;height:4px;border-radius:2px;display:inline-block}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of walks. Tap anywhere to find walks near there."></div>
+
+<div class="top">
+  <h1 class="title">Hiking</h1>
+  <form class="search" id="search" role="search">
+    <input id="q" type="search" placeholder="Search a park, town or walk" aria-label="Search a park, town or walk" autocomplete="off" enterkeyhint="go">
+    <button type="submit">Go</button>
+  </form>
+</div>
+
+<div class="fab">
+  <button type="button" class="sat" id="satBtn" aria-pressed="false">Satellite</button>
+  <button type="button" class="find" id="findBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>Find me</button>
+</div>
+
+<section class="sheet" id="sheet" aria-label="Walks">
+  <button type="button" class="grab" id="grab" aria-label="Expand or shrink the panel"><span></span></button>
+  <div class="head" id="head"></div>
+  <div class="scroll" id="scroll" aria-live="polite">
+    <nav class="chips" id="chips" aria-label="Walk length"></nav>
+    <div class="body" id="body"></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../locate-leaflet.js"></script>
+<script src="../ui/sheet.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const km = (a, b, c, d) => Math.hypot(a - c, (b - d) * Math.cos(a * Math.PI / 180)) * 111;
+const WMO = {0:"Clear",1:"Mostly sunny",2:"Partly cloudy",3:"Cloudy",45:"Fog",48:"Fog",51:"Drizzle",53:"Drizzle",55:"Drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",71:"Snow",73:"Snow",75:"Heavy snow",80:"Showers",81:"Showers",82:"Heavy showers",85:"Snow showers",86:"Snow showers",95:"Thunderstorms",96:"Thunderstorms",99:"Thunderstorms"};
+// Route networks in OpenStreetMap: national, regional and local walks.
+const NET = {nwn:["Long-distance", "#7b3fa8"], rwn:["Regional", "#e0661b"], lwn:["Local", "#1f8a5b"]};
+const netOf = w => NET[w.network] || (w.km >= 30 ? NET.rwn : NET.lwn);
+const LENGTHS = [
+  {id:"all", label:"All walks", test:() => true},
+  {id:"short", label:"Under 5 km", test:k => k < 5},
+  {id:"half", label:"5 to 15 km", test:k => k >= 5 && k < 15},
+  {id:"day", label:"15 to 30 km", test:k => k >= 15 && k < 30},
+  {id:"multi", label:"Over 30 km", test:k => k >= 30},
+];
+// Overpass servers for the live "more tracks nearby" search; the next is tried if one is busy.
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+
+let WALKS = [], place = {lat:-37.8136, lon:144.9631, name:"Melbourne"}, len = "all", detail = null, extra = null, extraState = "idle";
+const cache = new Map();
+const memo = (k, f) => { if(!cache.has(k)) cache.set(k, f().catch(e => { cache.delete(k); throw e; })); return cache.get(k); };
+
+// ---------- Map ----------
+const map = L.map("map", {zoomControl:false, minZoom:5, preferCanvas:true}).setView([-37.6, 145.0], 8);
+L.control.zoom({position:"topright"}).addTo(map);
+const esri = svc => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {maxZoom:19, attribution:'Tiles &copy; Esri · Walks &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Weather and heights: <a href="https://open-meteo.com/">Open-Meteo</a>'});
+map.createPane("shade"); map.getPane("shade").style.zIndex = 250;
+map.getPane("shade").style.mixBlendMode = "multiply"; map.getPane("shade").style.pointerEvents = "none";
+const terrain = L.layerGroup([esri("World_Topo_Map"),
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", {pane:"shade", opacity:0.45, maxZoom:16})]).addTo(map);
+const satellite = L.layerGroup([esri("World_Imagery"), esri("Reference/World_Boundaries_and_Places")]);
+$("satBtn").onclick = e => {
+  const on = !map.hasLayer(satellite);
+  if(on){ map.removeLayer(terrain); satellite.addTo(map); } else { map.removeLayer(satellite); terrain.addTo(map); }
+  e.currentTarget.textContent = on ? "Map" : "Satellite";
+  e.currentTarget.setAttribute("aria-pressed", on);
+};
+const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", fly:false, onLocate: ll => setPlace(ll.lat, ll.lng, "you")}) : null;
+$("findBtn").onclick = () => { if(loc){ loc.stop(); loc.locate(); } };
+const walkLayer = L.layerGroup().addTo(map), extraLayer = L.layerGroup().addTo(map), hiLayer = L.layerGroup().addTo(map);
+let pin = null;
+map.on("click", e => setPlace(e.latlng.lat, e.latlng.lng, null));
+
+function panVisible(b){
+  // Use the height the panel is settling at (it may still be animating), and never more than half the screen.
+  const wide = innerWidth >= 820, sheetH = Math.min([118, innerHeight * 0.46, innerHeight * 0.46][size], innerHeight * 0.5);
+  map.flyToBounds(b, {paddingTopLeft:[wide ? 450 : 20, 130], paddingBottomRight:[20, wide ? 20 : sheetH + 10], duration:0.7, maxZoom:15});
+}
+
+function drawWalks(){
+  walkLayer.clearLayers();
+  WALKS.forEach(w => {
+    const c = netOf(w)[1];
+    const line = L.polyline(w.lines, {color:c, weight: w.id === detail?.id ? 0 : 3, opacity:0.85});
+    line.on("click", e => { L.DomEvent.stopPropagation(e); openWalk(w); });
+    line.bindTooltip(esc(w.name), {sticky:true});
+    walkLayer.addLayer(line);
+  });
+}
+
+// ---------- Where ----------
+async function setPlace(lat, lon, name){
+  place = {lat, lon, name: name || "this spot"}; detail = null; extra = null; extraState = "idle"; hiLayer.clearLayers();
+  if(pin) pin.setLatLng([lat, lon]); else pin = L.marker([lat, lon], {interactive:false, icon:L.divIcon({className:"", iconSize:[20,20], iconAnchor:[10,10], html:'<div class="here-pin"></div>'})}).addTo(map);
+  if(!name){
+    // Name the spot after the nearest town or suburb.
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&lat=${lat}&lon=${lon}`).then(r => r.json()).then(j => {
+      const a = j.address || {}; const n = a.suburb || a.town || a.village || a.hamlet || a.city || a.locality;
+      if(n && place.lat === lat){ place.name = n; render(); }
+    }).catch(() => {});
+  }
+  render();
+  const near = nearby().slice(0, 6);
+  const b = L.latLngBounds([[lat, lon]]); near.forEach(x => b.extend(x.pt));
+  if(near.length) panVisible(b.pad(0.1));
+  loadExtra();
+}
+
+// Closest point of each walk to the chosen spot.
+function closest(w){
+  let best = Infinity, pt = w.start;
+  for(const l of w.lines) for(const p of l){ const d = km(place.lat, place.lon, p[0], p[1]); if(d < best){ best = d; pt = p; } }
+  return {d:best, pt};
+}
+function nearby(){
+  const t = LENGTHS.find(x => x.id === len).test;
+  return WALKS.filter(w => t(w.km)).map(w => ({w, ...closest(w)})).sort((a, b) => a.d - b.d);
+}
+
+// ---------- More tracks nearby (live from OpenStreetMap) ----------
+// Named walking paths within 6 km that aren't part of the routes above, grouped by name.
+async function overpass(q){
+  let last;
+  for(const ep of OVERPASS){
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+      const r = await fetch(ep, {method:"POST", body:"data=" + encodeURIComponent(q), signal:ctl.signal});
+      clearTimeout(t);
+      if(!r.ok){ last = new Error("busy"); continue; }
+      return (await r.json()).elements;
+    } catch(e){ last = e; }
+  }
+  throw last || new Error("unavailable");
+}
+async function loadExtra(){
+  const at = place; extraState = "loading"; renderExtra();
+  try {
+    const els = await memo(`x|${at.lat.toFixed(3)}|${at.lon.toFixed(3)}`, () => overpass(
+      `[out:json][timeout:25];way["highway"~"^(path|footway|bridleway|steps)$"]["name"~"(walk|track|trail|circuit|loop|nature|boardwalk|lookout|falls)",i](around:6000,${at.lat},${at.lon});out tags geom;`));
+    if(at !== place) return;
+    const known = new Set(WALKS.map(w => w.name.toLowerCase()));
+    const groups = new Map();
+    for(const e of els){
+      const n = e.tags.name; if(!n || known.has(n.toLowerCase()) || !e.geometry) continue;
+      const pts = e.geometry.map(p => [p.lat, p.lon]);
+      const g = groups.get(n) || {name:n, lines:[], km:0, d:Infinity, pt:null};
+      g.lines.push(pts);
+      for(let i = 1; i < pts.length; i++) g.km += km(pts[i-1][0], pts[i-1][1], pts[i][0], pts[i][1]);
+      for(const p of pts){ const d = km(at.lat, at.lon, p[0], p[1]); if(d < g.d){ g.d = d; g.pt = p; } }
+      groups.set(n, g);
+    }
+    extra = [...groups.values()].filter(g => g.km >= 0.3).sort((a, b) => a.d - b.d).slice(0, 15);
+    extra.forEach((g, i) => { g.id = "x" + i; g.start = g.lines[0][0]; g.extra = true; });
+    extraState = "done";
+  } catch(e){ if(at === place) extraState = "error"; }
+  if(at === place){ drawExtra(); renderExtra(); }
+}
+function drawExtra(){
+  extraLayer.clearLayers();
+  (extra || []).forEach(g => {
+    const line = L.polyline(g.lines, {color:"#0d4a63", weight:2.5, opacity:0.8, dashArray:"5 5"});
+    line.on("click", e => { L.DomEvent.stopPropagation(e); openWalk(g); });
+    line.bindTooltip(esc(g.name), {sticky:true});
+    extraLayer.addLayer(line);
+  });
+}
+function renderExtra(){
+  const box = $("extra"); if(!box || detail) return;
+  if(extraState === "loading"){ box.innerHTML = `<h3>More tracks nearby</h3><div class="skeleton"></div>`; return; }
+  if(extraState === "error"){ box.innerHTML = `<h3>More tracks nearby</h3><p class="meta">OpenStreetMap's search is busy right now. <button type="button" class="back" id="retry" style="padding:0">Try again</button></p>`; $("retry").onclick = () => { cache.clear(); loadExtra(); }; return; }
+  if(!extra?.length){ box.innerHTML = ""; return; }
+  box.innerHTML = `<h3>More tracks nearby</h3><p class="meta" style="margin:-4px 0 8px">Named walking paths within 6 km, shown dashed on the map.</p>` +
+    extra.map(g => `<button type="button" class="row walk" data-x="${g.id}"><span class="bar" style="background:#0d4a63"></span>
+      <span><span class="nm">${esc(g.name)}</span><div class="sub">${g.d < 0.1 ? "Right here" : g.d.toFixed(1) + " km away"}</div></span>
+      <span class="len">${g.km.toFixed(1)} km<small>mapped path</small></span></button>`).join("");
+  box.querySelectorAll(".row").forEach(b => b.onclick = () => openWalk(extra.find(g => g.id === b.dataset.x)));
+}
+
+// ---------- Search ----------
+$("search").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("q").value.trim(); if(!q) return;
+  $("q").blur();
+  const hit = WALKS.find(w => w.name.toLowerCase().includes(q.toLowerCase()));
+  if(hit){ openWalk(hit); return; }
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&viewbox=140.9,-33.9,150,-39.2&q=" + encodeURIComponent(q));
+    const j = await r.json();
+    if(!j.length){ $("q").value = ""; $("q").placeholder = "Not found: try another name"; return; }
+    setPlace(+j[0].lat, +j[0].lon, j[0].name || q);
+  } catch(err){}
+};
+
+// ---------- Panel ----------
+function render(){
+  if(detail) return renderWalk(detail);
+  $("head").innerHTML = `<div class="where"><b>Walks near ${esc(place.name)}</b><small>Tap the map or search to look somewhere else</small></div>`;
+  $("chips").hidden = false;
+  $("chips").innerHTML = LENGTHS.map(l => `<button type="button" data-l="${l.id}" aria-pressed="${l.id === len}">${l.label}</button>`).join("");
+  $("chips").querySelectorAll("button").forEach(b => b.onclick = () => { len = b.dataset.l; render(); });
+  if(!WALKS.length){ $("body").innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`; return; }
+  const list = nearby().slice(0, 15);
+  $("body").innerHTML = `<div class="key"><span><i style="background:${NET.nwn[1]}"></i>Long-distance</span><span><i style="background:${NET.rwn[1]}"></i>Regional</span><span><i style="background:${NET.lwn[1]}"></i>Local</span></div>
+    <h3>Mapped walks</h3>` +
+    list.map(({w, d}) => `<button type="button" class="row walk" data-id="${w.id}"><span class="bar" style="background:${netOf(w)[1]}"></span>
+      <span><span class="nm">${esc(w.name)}</span><div class="sub">${netOf(w)[0]}${w.roundtrip === "yes" ? " · Circuit" : ""} · ${d < 0.1 ? "starts here" : d < 1 ? "under 1 km away" : Math.round(d) + " km away"}</div></span>
+      <span class="len">${w.km} km<small>${hours(w.km)}</small></span></button>`).join("") +
+    `<div id="extra"></div>
+    <p class="note">Walks are routes mapped in <a href="https://www.openstreetmap.org/">OpenStreetMap</a> by volunteers, so some walks are missing and lengths are measured from the map. Check Parks Victoria for track closures before you go.</p>`;
+  $("body").querySelectorAll(".row[data-id]").forEach(b => b.onclick = () => openWalk(WALKS.find(w => w.id === +b.dataset.id)));
+  renderExtra();
+}
+
+// Rough walking time: 4 km an hour on the flat, plus an hour for every 600 m of climbing when known.
+const hours = (k, up = 0) => { const h = k / 4 + up / 600; return h < 1 ? Math.max(10, Math.round(h * 6) * 10) + " min" : h < 10 ? (Math.round(h * 2) / 2) + " h" : "about " + Math.ceil(h / 6) + " days"; };
+
+function openWalk(w){
+  detail = w; $("scroll").scrollTop = 0; if(size === 0) setSize(1);
+  hiLayer.clearLayers();
+  L.polyline(w.lines, {color:"#fff", weight:9, opacity:0.9}).addTo(hiLayer);
+  L.polyline(w.lines, {color:"#ff6a3d", weight:5}).addTo(hiLayer);
+  L.circleMarker(w.start, {radius:7, color:"#fff", weight:3, fillColor:"#0d4a63", fillOpacity:1}).bindTooltip("Start").addTo(hiLayer);
+  panVisible(L.latLngBounds(w.lines.flat()));
+  render();
+}
+
+// Heights along the walk from Open-Meteo (up to 100 points), for climb, high point and a profile.
+function samplePoints(w){
+  const pts = w.lines.reduce((a, b) => b.length > a.length ? b : a, []);
+  const step = Math.max(1, Math.ceil(pts.length / 100));
+  return pts.filter((_, i) => i % step === 0).slice(0, 100);
+}
+const getHeights = w => memo(`h|${w.id}`, async () => {
+  const pts = samplePoints(w);
+  const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${pts.map(p => p[0]).join(",")}&longitude=${pts.map(p => p[1]).join(",")}`);
+  if(!r.ok) throw new Error("heights");
+  const el = (await r.json()).elevation;
+  let dist = [0];
+  for(let i = 1; i < pts.length; i++) dist.push(dist[i-1] + km(pts[i-1][0], pts[i-1][1], pts[i][0], pts[i][1]));
+  let up = 0, down = 0;
+  for(let i = 1; i < el.length; i++){ const d = el[i] - el[i-1]; if(d > 0) up += d; else down -= d; }
+  return {el, dist, up, down, hi:Math.max(...el), lo:Math.min(...el)};
+});
+const getWeather = w => memo(`w|${w.start[0].toFixed(2)}|${w.start[1].toFixed(2)}`, async () => {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${w.start[0]}&longitude=${w.start[1]}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&forecast_days=4&timezone=Australia%2FMelbourne`);
+  if(!r.ok) throw new Error("weather");
+  return (await r.json()).daily;
+});
+
+function profileSvg(h){
+  const W = 340, H = 110, max = h.hi, min = h.lo, span = Math.max(20, max - min), dx = h.dist[h.dist.length - 1] || 1;
+  const x = d => 4 + d / dx * (W - 8), y = e => H - 16 - (e - min) / span * (H - 30);
+  const path = h.el.map((e, i) => `${i ? "L" : "M"}${x(h.dist[i]).toFixed(1)},${y(e).toFixed(1)}`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Height profile from ${Math.round(min)} to ${Math.round(max)} metres">
+    <path d="${path}L${x(dx)},${H-16}L4,${H-16}Z" fill="#cfe5e5"/><path d="${path}" fill="none" stroke="#1fa5a5" stroke-width="2.2"/>
+    <text x="4" y="11" font-size="11" fill="#5f6d75" font-weight="700">${Math.round(max)} m</text>
+    <text x="4" y="${H-3}" font-size="11" fill="#5f6d75" font-weight="700">${Math.round(min)} m · 0 km</text>
+    <text x="${W-4}" y="${H-3}" font-size="11" fill="#5f6d75" font-weight="700" text-anchor="end">${dx.toFixed(1)} km</text></svg>`;
+}
+
+function renderWalk(w){
+  $("chips").hidden = true;
+  const d = closest(w).d;
+  $("head").innerHTML = `<div class="where"><b>${esc(w.name)}</b><small>${w.extra ? "Mapped walking path" : netOf(w)[0] + " walk"} · ${d < 0.1 ? "here" : d < 1 ? "under 1 km" : Math.round(d) + " km"} from ${esc(place.name)}</small></div>`;
+  const facts = [];
+  if(!w.extra){
+    facts.push(w.roundtrip === "yes" ? "Circuit: finishes where it starts" : w.roundtrip === "no" ? "One way: arrange a car shuffle or walk back" : "");
+    if(w.from || w.to) facts.push(`From ${esc(w.from || "?")} to ${esc(w.to || "?")}`);
+    if(w.operator) facts.push(`Managed by ${esc(w.operator)}`);
+    if(w.distance && !/^\s*$/.test(w.distance)) facts.push(`Signposted length: ${esc(w.distance)}${/km|m\b/.test(w.distance) ? "" : " km"}`);
+  }
+  $("body").innerHTML = `<button type="button" class="back" id="back">&larr; All walks</button>
+    <div class="dt">
+      <div class="stats"><div><b>${w.extra ? w.km.toFixed(1) : w.km} km</b><small>${w.extra ? "mapped path" : "route length"}</small></div><div id="sUp"><b>…</b><small>total climb</small></div><div id="sTime"><b>${hours(w.km)}</b><small>walking time</small></div></div>
+      ${w.description || w.note ? `<div class="card"><h4>About</h4><p>${esc(w.description || w.note)}</p></div>` : ""}
+      ${facts.filter(Boolean).length ? `<div class="card"><h4>Route</h4><ul class="facts">${facts.filter(Boolean).map(f => `<li>${f}</li>`).join("")}</ul></div>` : ""}
+      <div class="card profile"><h4>Height profile</h4><div id="prof"><div class="skeleton" style="height:110px"></div></div></div>
+      <div class="card"><h4>4-day forecast at the start</h4><div id="wx"><div class="skeleton" style="height:90px"></div></div></div>
+      <div class="btns">
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${w.start[0]},${w.start[1]}" target="_blank" rel="noopener">Directions to start</a>
+        ${w.extra ? "" : `<a class="alt" href="https://www.openstreetmap.org/relation/${w.id}" target="_blank" rel="noopener">OpenStreetMap</a>`}
+        ${w.website ? `<a class="alt" href="${esc(w.website)}" target="_blank" rel="noopener">Website</a>` : ""}
+        ${w.wikipedia ? `<a class="alt" href="https://en.wikipedia.org/wiki/${encodeURIComponent((w.wikipedia.split(":")[1] || w.wikipedia).replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia</a>` : ""}
+      </div>
+      <p class="note">Length is measured from OpenStreetMap; heights are from a 90 m terrain model, so short climbs may be missed. Times assume about 4 km an hour plus an hour for each 600 m of climbing. Check Parks Victoria for closures and the fire danger before you go.</p>
+    </div>`;
+  $("back").onclick = () => { detail = null; hiLayer.clearLayers(); render(); };
+  getHeights(w).then(h => {
+    if(detail !== w) return;
+    $("sUp").innerHTML = `<b>${Math.round(h.up)} m</b><small>total climb</small>`;
+    $("sTime").innerHTML = `<b>${hours(w.km, w.lines.length === 1 || w.roundtrip ? h.up : 0)}</b><small>walking time</small>`;
+    $("prof").innerHTML = profileSvg(h) + `<p class="meta">Highest point ${Math.round(h.hi)} m, lowest ${Math.round(h.lo)} m.${w.lines.length > 1 ? " Profile follows the longest section." : ""}</p>`;
+  }).catch(() => { if(detail === w){ $("prof").innerHTML = `<p class="meta">Couldn't load heights.</p>`; $("sUp").innerHTML = `<b>–</b><small>total climb</small>`; } });
+  getWeather(w).then(D => {
+    if(detail !== w) return;
+    $("wx").innerHTML = `<table class="fc"><thead><tr><th>Day</th><th>Weather</th><th>°C</th><th>Rain</th><th>Wind</th></tr></thead><tbody>` +
+      D.time.map((t, i) => `<tr><td><b>${i === 0 ? "Today" : new Date(t + "T12:00").toLocaleDateString("en-AU", {weekday:"short"})}</b></td><td>${esc(WMO[D.weather_code[i]] || "")}</td><td><b>${Math.round(D.temperature_2m_max[i])}°</b> / ${Math.round(D.temperature_2m_min[i])}°</td><td>${(D.precipitation_sum[i] ?? 0).toFixed(1)} mm<div class="meta">${D.precipitation_probability_max[i] ?? 0}%</div></td><td>${Math.round(D.wind_speed_10m_max[i])} km/h</td></tr>`).join("") + `</tbody></table>`;
+  }).catch(() => { if(detail === w) $("wx").innerHTML = `<p class="meta">Couldn't load the forecast.</p>`; });
+}
+
+fetch("walks.json").then(r => r.json()).then(j => { WALKS = j.walks; drawWalks(); render(); setPlace(place.lat, place.lon, place.name); })
+  .catch(() => { $("body").innerHTML = `<p class="err">Couldn't load the walks.</p>`; });
+render();
+</script>
+</body>
+</html>

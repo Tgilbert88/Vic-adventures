@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Climbing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../ui/sheet.css">
+<style>
+:root{--good:#2e9d4a;--fair:#e0a416;--poor:#d4452c}
+.days{display:flex;gap:6px;padding:10px 16px 2px;overflow-x:auto;scrollbar-width:none}
+.days button{flex:1 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:6px 10px;font-weight:800;font-size:14px;cursor:pointer;line-height:1.1}
+.days button small{display:block;font-weight:700;font-size:11px;color:var(--muted)}
+.days button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.days button[aria-pressed="true"] small{color:#d7e6ec}
+.row.crag{grid-template-columns:14px minmax(0,1fr) auto;padding:9px 10px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;background:#bbb}
+.r-good{background:var(--good)} .r-fair{background:var(--fair)} .r-poor{background:var(--poor)}
+.row .wx{text-align:right;font-size:13px;font-weight:800;white-space:nowrap}
+.row .wx small{display:block;font-weight:700;color:var(--muted);font-size:11.5px}
+.verdict{display:flex;gap:10px;align-items:flex-start}
+.verdict .dot{width:18px;height:18px;margin-top:3px;flex:none}
+.verdict b{font:900 18px/1.2 var(--f)}
+table.fc{width:100%;border-collapse:collapse;font-size:13px}
+table.fc th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:2px 4px}
+table.fc td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
+table.fc tr.sel td{background:#f3efe6}
+.notice{background:#fff1d6;border-left:4px solid var(--fair)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns a{background:var(--ink);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:9px 14px;border-radius:999px}
+.btns a.alt{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.crag-pin{display:flex;align-items:center;gap:4px;transform:translate(-9px,-9px);white-space:nowrap;font:800 11.5px/1 var(--f);color:#1d2b33;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.crag-pin i{width:18px;height:18px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);flex:none}
+.crag-pin.on i{transform:scale(1.3);border-color:var(--ink)}
+.crag-pin span{display:none}
+.zin .crag-pin span{display:inline}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:8px 0 2px}
+.key span{display:inline-flex;align-items:center;gap:5px}
+.key .dot{width:11px;height:11px}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of Victorian climbing areas"></div>
+
+<div class="top">
+  <h1 class="title">Climbing</h1>
+  <form class="search" id="search" role="search">
+    <input id="q" type="search" placeholder="Search a town to sort crags by distance" aria-label="Search a town" autocomplete="off" enterkeyhint="go">
+    <button type="submit">Go</button>
+  </form>
+</div>
+
+<div class="fab">
+  <button type="button" class="sat" id="satBtn" aria-pressed="false">Satellite</button>
+  <button type="button" class="find" id="findBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>Find me</button>
+</div>
+
+<section class="sheet" id="sheet" aria-label="Crags">
+  <button type="button" class="grab" id="grab" aria-label="Expand or shrink the panel"><span></span></button>
+  <div class="head" id="head"></div>
+  <div class="days" id="days" role="group" aria-label="Day"></div>
+  <div class="scroll" id="scroll" aria-live="polite"><div class="body" id="body"></div></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../locate-leaflet.js"></script>
+<script src="../ui/sheet.js"></script>
+<script src="crags.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const km = (a, b, c, d) => Math.hypot(a - c, (b - d) * Math.cos(a * Math.PI / 180)) * 111;
+const CRAG_URL = p => "https://www.thecrag.com/en/climbing/australia/" + p;
+const WMO = {0:"Clear",1:"Mostly sunny",2:"Partly cloudy",3:"Cloudy",45:"Fog",48:"Fog",51:"Drizzle",53:"Drizzle",55:"Drizzle",56:"Freezing drizzle",57:"Freezing drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",71:"Snow",73:"Snow",75:"Heavy snow",77:"Snow",80:"Showers",81:"Showers",82:"Heavy showers",85:"Snow showers",86:"Snow showers",95:"Thunderstorms",96:"Thunderstorms",99:"Thunderstorms"};
+
+let day = 0, from = null, fromName = "", detail = null, wx = null, wxErr = null, dates = [];
+
+// ---------- Climbing conditions ----------
+// From the day's forecast and the rain over the two days before. Sandstone is weak when wet, so it gets
+// a stricter drying rule; other rock just gets a "may be damp" warning.
+function rate(c, i){
+  const w = wx?.[c.id];
+  if(!w) return null;
+  const d = w.days[i], prev1 = w.rain[i + 1], prev2 = w.rain[i];   // rain array starts two days before today
+  const poor = [], fair = [];
+  if(d.rain >= 2 || d.prob >= 60) poor.push("Rain likely");
+  else if(d.rain >= 0.3 || d.prob >= 30) fair.push("Chance of showers");
+  if(d.tmax >= 34) poor.push("Very hot"); else if(d.tmax >= 29) fair.push("Hot in the sun");
+  if(d.tmax <= 7) poor.push("Very cold"); else if(d.tmax <= 11) fair.push("Cold");
+  if(d.wind >= 45) poor.push("Very windy"); else if(d.wind >= 30) fair.push("Windy");
+  if(c.rock === "sandstone" && (prev1 >= 1 || prev2 >= 5)) poor.push("Sandstone may still be wet from recent rain");
+  else if(prev1 >= 5) fair.push("Rock may be damp after recent rain");
+  if(poor.length) return {r:"poor", label:"Poor", why:poor.concat(fair)};
+  if(fair.length) return {r:"fair", label:"Fair", why:fair};
+  return {r:"good", label:"Good", why:["Dry, mild and calm enough"]};
+}
+
+async function loadWeather(){
+  const lat = CRAGS.map(c => c.lat).join(","), lon = CRAGS.map(c => c.lon).join(",");
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max&past_days=2&forecast_days=4&timezone=Australia%2FMelbourne`;
+  try {
+    const r = await fetch(u);
+    if(!r.ok) throw new Error("Open-Meteo " + r.status);
+    let j = await r.json(); if(!Array.isArray(j)) j = [j];
+    wx = {};
+    j.forEach((f, k) => {
+      const D = f.daily, n = D.time.length;
+      dates = D.time.slice(2);
+      wx[CRAGS[k].id] = {
+        rain: D.precipitation_sum.map(x => x ?? 0),
+        days: Array.from({length:n - 2}, (_, i) => ({code:D.weather_code[i+2], tmax:D.temperature_2m_max[i+2], tmin:D.temperature_2m_min[i+2],
+          rain:D.precipitation_sum[i+2] ?? 0, prob:D.precipitation_probability_max[i+2] ?? 0, wind:D.wind_speed_10m_max[i+2], gust:D.wind_gusts_10m_max[i+2]})),
+      };
+    });
+  } catch(e){ wxErr = e.message; }
+  render();
+}
+
+const dayName = (i, long) => { if(!dates[i]) return ""; const d = new Date(dates[i] + "T12:00"); return i === 0 ? "Today" : d.toLocaleDateString("en-AU", {weekday: long ? "long" : "short"}); };
+const dateText = i => dates[i] ? new Date(dates[i] + "T12:00").toLocaleDateString("en-AU", {day:"numeric", month:"short"}) : "";
+
+// ---------- Map ----------
+const map = L.map("map", {zoomControl:false, minZoom:5}).setView([-37.3, 144.5], 7);
+L.control.zoom({position:"topright"}).addTo(map);
+const esri = svc => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {maxZoom:19, attribution:'Tiles &copy; Esri · Crags: <a href="https://www.thecrag.com/">theCrag</a> · Weather: <a href="https://open-meteo.com/">Open-Meteo</a>'});
+map.createPane("shade"); map.getPane("shade").style.zIndex = 250;
+map.getPane("shade").style.mixBlendMode = "multiply"; map.getPane("shade").style.pointerEvents = "none";
+const terrain = L.layerGroup([esri("World_Topo_Map"),
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", {pane:"shade", opacity:0.45, maxZoom:16})]).addTo(map);
+const satellite = L.layerGroup([esri("World_Imagery"), esri("Reference/World_Boundaries_and_Places")]);
+$("satBtn").onclick = e => {
+  const on = !map.hasLayer(satellite);
+  if(on){ map.removeLayer(terrain); satellite.addTo(map); } else { map.removeLayer(satellite); terrain.addTo(map); }
+  e.currentTarget.textContent = on ? "Map" : "Satellite";
+  e.currentTarget.setAttribute("aria-pressed", on);
+};
+const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", fly:false, onLocate: ll => { from = [ll.lat, ll.lng]; fromName = "you"; render(); }}) : null;
+$("findBtn").onclick = () => { if(loc){ loc.stop(); loc.locate(); } };
+// Crag names show once you zoom in.
+const zoomClass = () => map.getContainer().classList.toggle("zin", map.getZoom() >= 9);
+map.on("zoomend", zoomClass); zoomClass();
+
+const markers = new Map();
+CRAGS.forEach(c => {
+  const m = L.marker([c.lat, c.lon], {title:c.name, keyboard:true, icon:L.divIcon({className:"", iconSize:[0,0], html:""})}).addTo(map);
+  m.on("click", () => open(c.id));
+  markers.set(c.id, m);
+});
+function drawPins(){
+  CRAGS.forEach(c => {
+    const r = rate(c, day);
+    markers.get(c.id).setIcon(L.divIcon({className:"", iconSize:[0,0],
+      html:`<div class="crag-pin${detail === c.id ? " on" : ""}"><i class="${r ? "r-" + r.r : ""}" style="${r ? "" : "background:#8a979d"}"></i><span>${esc(c.name)}</span></div>`}));
+  });
+}
+
+function panVisible(ll){
+  const wide = innerWidth >= 820, sheetH = $("sheet").offsetHeight;
+  const off = wide ? L.point(-(450/2), 0) : L.point(0, sheetH/2 - 40);
+  map.panTo(map.unproject(map.project(ll).add(off)));
+}
+
+// ---------- Search ----------
+$("search").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("q").value.trim(); if(!q) return;
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&viewbox=140.9,-33.9,150,-39.2&q=" + encodeURIComponent(q));
+    const j = await r.json();
+    if(!j.length){ $("q").value = ""; $("q").placeholder = "Not found: try a town name"; return; }
+    from = [+j[0].lat, +j[0].lon]; fromName = j[0].name || q; detail = null;
+    map.flyTo(from, 8, {duration:0.7}); $("q").blur(); render();
+  } catch(err){}
+};
+
+// ---------- Panel ----------
+function open(id){ detail = id; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render(); const c = CRAGS.find(x => x.id === id); panVisible([c.lat, c.lon]); }
+
+function renderDays(){
+  $("days").innerHTML = dates.map((t, i) => `<button type="button" data-d="${i}" aria-pressed="${i === day}">${dayName(i)}<small>${dateText(i)}</small></button>`).join("");
+  $("days").querySelectorAll("button").forEach(b => b.onclick = () => { day = +b.dataset.d; render(); });
+}
+
+function render(){
+  renderDays(); drawPins();
+  if(detail) return renderCrag(CRAGS.find(c => c.id === detail));
+  $("head").innerHTML = `<div class="where"><b>Victorian crags</b><small>${from ? `Nearest to ${esc(fromName)} first` : "Best conditions first"} · ${dayName(day, true) || "4-day outlook"}</small></div>`;
+  const order = [...CRAGS].map(c => ({c, r:rate(c, day), d: from ? km(from[0], from[1], c.lat, c.lon) : null}));
+  const rank = {good:0, fair:1, poor:2};
+  order.sort((a, b) => from ? a.d - b.d : (rank[a.r?.r] ?? 3) - (rank[b.r?.r] ?? 3) || b.c.routes - a.c.routes);
+  $("body").innerHTML = (wxErr ? `<p class="err">Couldn't load the weather (${esc(wxErr)}). The crag details still work.</p>` : "") +
+    `<div class="key"><span><i class="dot r-good"></i>Good</span><span><i class="dot r-fair"></i>Fair</span><span><i class="dot r-poor"></i>Poor</span><span>for climbing ${dayName(day) ? dayName(day).toLowerCase() === "today" ? "today" : "on " + dayName(day, true) : ""}</span></div>` +
+    order.map(({c, r, d}) => { const w = wx?.[c.id]?.days[day];
+      return `<button type="button" class="row crag" data-id="${c.id}">
+        <i class="dot ${r ? "r-" + r.r : ""}" aria-label="${r ? r.label : "No forecast"}"></i>
+        <span><span class="nm">${esc(c.name)}</span>
+          <div class="sub">${esc(c.area)} · ${esc(c.style)}${c.routes ? ` · ${c.routes.toLocaleString()} routes` : ""}${d != null ? ` · ${Math.round(d)} km` : ""}</div></span>
+        <span class="wx">${w ? `${Math.round(w.tmax)}°<small>${w.rain >= 0.3 ? w.rain.toFixed(1) + " mm" : WMO[w.code] || ""}</small>` : ""}</span>
+      </button>`; }).join("") +
+    `<p class="note">Conditions are a rough guide from the Open-Meteo forecast: rain, heat, cold, wind and recent rain on the rock. Crag locations, styles and route counts are from <a href="https://www.thecrag.com/en/climbing/australia/victoria">theCrag</a>, which has the routes, topos and access notes. Always check access before you go.</p>`;
+  $("body").querySelectorAll(".row").forEach(b => b.onclick = () => open(b.dataset.id));
+}
+
+function renderCrag(c){
+  const r = rate(c, day), w = wx?.[c.id], n = NOTICES[c.notice];
+  const dist = from ? ` · ${Math.round(km(from[0], from[1], c.lat, c.lon))} km from ${esc(fromName)}` : "";
+  $("head").innerHTML = `<div class="where"><b>${esc(c.name)}</b><small>${esc(c.area)}${c.alt ? " · " + esc(c.alt) : ""}${dist}</small></div>`;
+  $("body").innerHTML = `<button type="button" class="back" id="back">&larr; All crags</button>
+    <div class="dt">
+      ${r ? `<div class="card verdict"><i class="dot r-${r.r}"></i><div><b>${r.label} for climbing ${dayName(day) === "Today" ? "today" : "on " + dayName(day, true)}</b><div class="meta">${r.why.map(esc).join(" · ")}</div></div></div>` : wxErr ? `<p class="err">Couldn't load the weather.</p>` : ""}
+      ${n ? `<div class="card notice"><h4>${esc(n.title)}</h4><p>${esc(n.text)}</p><p style="margin-top:6px"><a href="${n.link}" target="_blank" rel="noopener">Parks Victoria advice</a></p></div>` : ""}
+      <div class="card"><h4>About</h4><p>${esc(c.about)}</p>
+        <ul class="facts" style="margin-top:8px"><li><b>Style:</b> ${esc(c.style)}</li>${c.routes ? `<li><b>Routes:</b> about ${c.routes.toLocaleString()} listed on theCrag</li>` : ""}<li><b>Rock:</b> ${esc(c.rock === "mixed" ? "see theCrag" : c.rock)}</li></ul></div>
+      ${w ? `<div class="card"><h4>4-day forecast</h4><table class="fc"><thead><tr><th>Day</th><th>Weather</th><th>°C</th><th>Rain</th><th>Wind</th></tr></thead><tbody>
+        ${w.days.map((d, i) => { const ri = rate(c, i); return `<tr class="${i === day ? "sel" : ""}"><td><i class="dot ${ri ? "r-" + ri.r : ""}" style="width:10px;height:10px;margin-right:5px"></i><b>${dayName(i)}</b></td><td>${esc(WMO[d.code] || "")}</td><td><b>${Math.round(d.tmax)}°</b> / ${Math.round(d.tmin)}°</td><td>${d.rain.toFixed(1)} mm<div class="meta">${d.prob}%</div></td><td>${Math.round(d.wind)} km/h<div class="meta">gust ${Math.round(d.gust)}</div></td></tr>`; }).join("")}
+      </tbody></table></div>` : ""}
+      <div class="card"><h4>Good to know</h4><ul class="facts">${c.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>
+      <div class="btns">
+        <a href="${CRAG_URL(c.page)}" target="_blank" rel="noopener">Routes on theCrag</a>
+        <a class="alt" href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Directions</a>
+      </div>
+      <p class="note">Weather from Open-Meteo for the crag's location; the rock can be hotter, colder or wetter than the forecast says. Route counts from theCrag.</p>
+    </div>`;
+  $("back").onclick = () => { detail = null; render(); };
+}
+
+render();
+loadWeather();
+// Open framed on all the crags, above the panel (or beside it on wide screens).
+map.fitBounds(L.latLngBounds(CRAGS.map(c => [c.lat, c.lon])), {paddingTopLeft:[innerWidth >= 820 ? 450 : 16, 120], paddingBottomRight:[16, innerWidth >= 820 ? 16 : $("sheet").offsetHeight + 10], animate:false});
+</script>
+</body>
+</html>

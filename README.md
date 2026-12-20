@@ -6,6 +6,8 @@ Three trip-planning maps behind one Camping / Snorkelling / Surfing toggle.
 - **Snorkelling** (`snorkel/`): shore dive and snorkel sites around Melbourne, Port Phillip, Western Port and the Surf Coast, rated good, marginal or poor from wind, swell and tide for the next 4 days.
 - **Surfing** (`surf/`): 42 surf breaks from Wye River to Cape Paterson, with moving swell and wind arrows (more appear as you zoom in), swell and wave height, a good / fair / poor rating and a longboard or shortboard call, for the next 4 days. Terrain map by default, with Aerial and 3D options.
 - **Wildlife** (`wildlife/`): a full-screen map with Find me, place search and a Satellite option. The bottom panel has four tabs: Wildlife (top 10 species within 3 to 25 km, plus birds, mammals, reptiles and frogs, sea life (fish, sharks, whales, dolphins and seals, on the coast only), trees and plants, insects and fungi), Places (Wikipedia articles with a location nearby, shown on the map), History and Geology. Tap a species for photos, how to identify it, facts and where it has been seen. Species come from iNaturalist, places and text from Wikipedia, and search from OpenStreetMap.
+- **Climbing** (`climb/`): about 24 Victorian climbing areas on a map, rated Good, Fair or Poor for climbing each of the next 4 days from the forecast (rain, heat, cold, wind, and recent rain on the rock, with a stricter rule for sandstone). Each crag has a short summary, a 4-day forecast, access notices for the Grampians and Arapiles, directions and a link to its routes on theCrag.
+- **Hiking** (`hike/`): walks mapped in OpenStreetMap, listed by distance from you or any spot you tap or search, with length filters. Each walk shows its route on the map, length, total climb and a height profile, an estimated walking time, a 4-day forecast at the start and directions. A live search also lists other named walking paths within 6 km when the OpenStreetMap servers are not busy.
 
 Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). Opening the file directly from disk won't work, because browsers block the live data requests from `file://` pages.
 
@@ -15,6 +17,8 @@ Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). O
 - Campsites and live availability: [Parks Victoria bookings](https://bookings.parks.vic.gov.au/book). This is the booking site's own data feed, not a published service, so it may change without notice.
 - Great Otway drive-in campgrounds: [Great Ocean Road Coast and Parks Authority](https://www.greatoceanroadauthority.vic.gov.au/).
 - Dive sites and ideal conditions: [Scuba Doctor dive site map](https://www.scubadoctor.com.au/melbourne-dive-sites-map.htm).
+- Climbing areas: locations, styles and route counts from [theCrag](https://www.thecrag.com/en/climbing/australia/victoria) (CC BY-NC-SA). theCrag's data feed is closed to non-commercial apps, so the list in `climb/crags.js` is kept by hand and each crag links to its theCrag page.
+- Walks: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), downloaded through the Overpass API into `hike/walks.json` by `tools/build_walks.py`. Heights along walks: Open-Meteo elevation.
 - Basemaps: Esri World Topo Map with World Hillshade, and Esri World Imagery. 3D terrain: AWS Terrain Tiles (Mapzen).
 
 - Fire danger ratings and Total Fire Bans: [CFA](https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings) (Bureau of Meteorology forecast). A GitHub Action (`.github/workflows/fire-danger.yml`) runs `tools/update-fire.ps1` every 30 minutes and saves `fire.json`, because browsers cannot read the CFA feed directly. GitHub pauses scheduled jobs after 60 days without commits; the job's own commits normally keep it running, but if ratings stop updating, re-enable it under Actions.
@@ -37,6 +41,10 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `locate-leaflet.js` | "Locate me" button shared by the camping and snorkelling maps |
 | `serve.ps1` | Local preview server for Windows |
 | `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |
+| `climb/index.html`, `climb/crags.js` | Climbing app and its list of crags |
+| `hike/index.html`, `hike/walks.json` | Hiking app and its walks from OpenStreetMap |
+| `ui/sheet.css`, `ui/sheet.js` | Full-screen map and bottom panel shared by Climbing and Hiking |
+| `tools/build_walks.py` | Rebuilds `hike/walks.json` from an Overpass download (instructions at the top of the file) |
 | `fire-districts.geojson` | Victoria's 9 fire districts for the fire map, simplified from the Bureau of Meteorology's fire weather district boundaries (IDM00007) |
 | `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Home-screen app name and icons (iPhone: Share → Add to Home Screen) |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
