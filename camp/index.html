@@ -272,11 +272,11 @@ aside {
 .station.metro, .legend i.lg-station.metro { background: var(--metro); }
 .leaflet-div-icon.station-host { background: none; border: 0; }
 .station {
-  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px;
-  background: var(--vline); color: #fff; box-shadow: 0 0 0 1.5px #fff, var(--shadow);
+  display: grid; place-items: center; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--vline); color: #fff; box-shadow: 0 0 0 1px #fff, 0 1px 2px rgba(0,0,0,.35);
 }
-.station svg { width: 13px; height: 13px; }
-.legend i.lg-station { background: var(--vline); border-radius: 3px; box-shadow: 0 0 0 1px #fff; }
+.station svg { display: none; }   /* too small to read at this size; the colour and the key say what it is */
+.legend i.lg-station { background: var(--vline); border-radius: 50%; width: 9px; height: 9px; box-shadow: 0 0 0 1px #fff; }
 .station-toggle {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; cursor: pointer;
   background: var(--panel); color: var(--fg); border: 2px solid rgba(0,0,0,.2); border-radius: 6px; background-clip: padding-box;
@@ -712,7 +712,7 @@ map.createPane('stations'); map.getPane('stations').style.zIndex = 450;   // abo
 const stationMarker = ([name, lat, lng], metro) =>
   L.marker([lat, lng], {
     pane: 'stations', title: `${name} station`, keyboard: false,
-    icon: L.divIcon({ className: 'station-host', iconSize: [18, 18], iconAnchor: [9, 9], html: `<span class="station${metro ? ' metro' : ''}" aria-hidden="true">${TRAIN_SVG}</span>` }),
+    icon: L.divIcon({ className: 'station-host', iconSize: [7, 7], iconAnchor: [3.5, 3.5], html: `<span class="station${metro ? ' metro' : ''}" aria-hidden="true">${TRAIN_SVG}</span>` }),
   }).bindTooltip(`${name} station`, { direction: 'top', offset: [0, -8] })
     .bindPopup(`<div class="pop"><h3>${name} station</h3><div class="park">${metro ? 'Melbourne metro train station · Metro Trains' : 'Regional train station · V/Line'}</div>
       <div class="links"><a class="primary" href="https://www.ptv.vic.gov.au/journey" target="_blank" rel="noopener">Plan a trip (PTV)</a>
