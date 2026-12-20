@@ -49,7 +49,8 @@ body.sheet-full .fab{opacity:0;pointer-events:none}
 body.sheet-full .sheet{height:calc(100% - max(70px, env(safe-area-inset-top) + 50px))}
 body.sheet-min .sheet{height:118px}
 body.sheet-min{--sheet-peek:118px}
-.grab{border:0;background:none;padding:10px 0 4px;cursor:grab;width:100%;touch-action:none}
+.grab{border:0;background:none;padding:10px 0 4px;cursor:grab;width:100%}
+.grab,.head,.tabs{touch-action:none;user-select:none;-webkit-user-select:none}
 .grab span{display:block;width:46px;height:5px;border-radius:3px;background:#cfc6b6;margin:0 auto}
 .head{padding:0 18px;display:flex;align-items:center;gap:10px}
 .head .where{flex:1;min-width:0}
@@ -80,10 +81,11 @@ body.sheet-min{--sheet-peek:118px}
 h3{font:900 13px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
 .empty{text-align:center;padding:26px 10px;color:var(--muted)}
 .empty b{display:block;color:var(--fg);font:900 21px var(--f);margin-bottom:4px}
-.row{display:grid;grid-template-columns:24px 62px minmax(0,1fr);gap:11px;align-items:center;padding:7px 9px;border-radius:14px;background:var(--card);border:1px solid transparent;cursor:pointer;text-align:left;width:100%;margin-bottom:7px}
+.row{display:grid;grid-template-columns:22px 52px minmax(0,1fr);gap:10px;align-items:center;padding:5px 8px;border-radius:12px;background:var(--card);border:1px solid transparent;cursor:pointer;text-align:left;width:100%;margin-bottom:5px;line-height:1.3}
+.row.place{grid-template-columns:52px minmax(0,1fr)}
 .row:hover{border-color:var(--line)}
 .row .n{font:900 17px var(--f);color:var(--muted);text-align:center}
-.row img,.row .ph{width:62px;height:62px;border-radius:10px;object-fit:cover;background:#ebe5d9;display:flex;align-items:center;justify-content:center;font-size:26px}
+.row img,.row .ph{width:52px;height:52px;border-radius:9px;object-fit:cover;background:#ebe5d9;display:block}
 .row .nm{font-weight:800;line-height:1.2}
 .row .sub{font-size:12.5px;color:var(--muted)}
 .row .sci{font-style:italic}
@@ -125,8 +127,8 @@ h3{font:900 13px var(--f);letter-spacing:.08em;text-transform:uppercase;color:va
 
 /* Map markers */
 .here-pin{width:20px;height:20px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 3px #fff,0 1px 6px rgba(0,0,0,.45)}
-.poi{width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 1px 5px rgba(0,0,0,.35)}
-.poi.on{background:var(--coral);border-color:#fff;transform:scale(1.2)}
+.poi{width:16px;height:16px;border-radius:50%;background:var(--ink);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.poi.on{background:var(--coral);transform:scale(1.35)}
 .seen{width:10px;height:10px;border-radius:50%;background:var(--coral);border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.5)}
 /* The shared Locate control is driven by the Find me button, so its own button is hidden. */
 .leaflet-control:has(.locate-btn){display:none}
@@ -240,15 +242,45 @@ function panVisible(ll){
 const SIZES = ["sheet-min", "", "sheet-full"];
 let size = 1;
 function setSize(i){ size = Math.max(0, Math.min(2, i)); document.body.classList.remove("sheet-min", "sheet-full"); if(SIZES[size]) document.body.classList.add(SIZES[size]); }
+// The whole top of the panel (handle, place name and tabs) can be dragged: it follows your finger, then settles
+// at the nearest of small, half or nearly full screen. A quick flick goes one step in that direction.
 (() => {
-  const g = document.getElementById("grab"); let y0 = null, moved = false;
-  g.addEventListener("pointerdown", e => { y0 = e.clientY; moved = false; g.setPointerCapture(e.pointerId); });
-  g.addEventListener("pointermove", e => { if(y0 != null && Math.abs(e.clientY - y0) > 25) moved = true; });
-  g.addEventListener("pointerup", e => {
-    if(y0 == null) return;
-    const dy = e.clientY - y0; y0 = null;
-    if(!moved) setSize(size === 2 ? 1 : size + 1); else setSize(size + (dy < 0 ? 1 : -1));
-  });
+  const sheet = document.getElementById("sheet"), fab = document.querySelector(".fab");
+  const zone = [document.getElementById("grab"), document.getElementById("head"), document.getElementById("tabs")];
+  let y0 = null, h0 = 0, t0 = 0, dragging = false, pid = null;
+  const heights = () => [118, innerHeight * 0.46, innerHeight - 70];
+  const down = e => {
+    if(innerWidth >= 820 || e.button > 0) return;
+    y0 = e.clientY; h0 = sheet.offsetHeight; t0 = performance.now(); dragging = false; pid = e.pointerId;
+  };
+  const move = e => {
+    if(y0 == null || e.pointerId !== pid) return;
+    const dy = e.clientY - y0;
+    if(!dragging){
+      if(Math.abs(dy) < 8) return;
+      dragging = true; try { e.target.setPointerCapture(pid); } catch(err) {}
+      sheet.style.transition = fab.style.transition = "none";
+    }
+    const [lo, , hi] = heights(), h = Math.max(lo, Math.min(hi, h0 - dy));
+    sheet.style.height = h + "px"; fab.style.bottom = (h + 14) + "px";
+    fab.style.opacity = h > innerHeight * 0.75 ? "0" : "";
+  };
+  const up = e => {
+    if(y0 == null || e.pointerId !== pid) return;
+    const dy = e.clientY - y0, fast = Math.abs(dy) / (performance.now() - t0) > 0.5; y0 = null;
+    if(!dragging && Math.abs(dy) >= 8){ setSize(size + (dy < 0 ? 1 : -1)); return; }   // a swipe with no move events in between
+    if(!dragging){ if(e.currentTarget.id === "grab") setSize(size === 2 ? 1 : size + 1); return; }
+    const h = sheet.offsetHeight, hs = heights();
+    let i = fast ? size + (dy < 0 ? 1 : -1) : hs.map((x, k) => [Math.abs(x - h), k]).sort((a, b) => a[0] - b[0])[0][1];
+    sheet.style.transition = fab.style.transition = sheet.style.height = fab.style.bottom = fab.style.opacity = "";
+    setSize(i);
+    // Swallow the click that would otherwise follow a drag that ended on a tab button.
+    const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    addEventListener("click", stop, {capture:true, once:true}); setTimeout(() => removeEventListener("click", stop, {capture:true}), 50);
+  };
+  zone.forEach(z => { z.addEventListener("pointerdown", down); z.addEventListener("pointermove", move); z.addEventListener("pointerup", up); z.addEventListener("pointercancel", up); });
+  // Scrolling the list up from the half-size panel opens it to full size, so more of the list fits on screen.
+  document.getElementById("scroll").addEventListener("scroll", e => { if(size === 1 && innerWidth < 820 && e.target.scrollTop > 40) setSize(2); }, {passive:true});
 })();
 
 // ---------- Search ----------
@@ -385,16 +417,6 @@ function getPlaces(){
       .sort((a, b) => a.d - b.d);
   });
 }
-// A rough icon for each place from its title and description.
-const POI_ICONS = [
-  [/lighthouse|light station|lightstation/i, "🗼"], [/beach|surf|bay\b|cove|point\b|cape\b|headland|inlet|reef/i, "🏖️"],
-  [/shipwreck|wreck|\(ship\)|ship\b/i, "⚓"], [/national park|state park|reserve|forest|garden|sanctuary|wetland/i, "🌳"],
-  [/mount|mountain|hill|peak|range|lookout|falls|gorge|cave/i, "⛰️"], [/river|creek|lake|lagoon|swamp|estuary/i, "💧"],
-  [/church|cathedral|chapel|temple|mosque|synagogue/i, "⛪"], [/museum|gallery|heritage|historic|homestead|fort\b|memorial|monument/i, "🏛️"],
-  [/railway|station|pier|jetty|bridge|airport|harbour|port\b|wharf/i, "🚉"], [/school|college|university|campus/i, "🎓"],
-  [/stadium|oval|ground|golf|racecourse|circuit|club/i, "🏟️"], [/suburb|town|locality|village|city/i, "🏘️"],
-];
-const poiIcon = p => (POI_ICONS.find(([re]) => re.test(p.title + " " + p.desc)) || [0, "📍"])[1];
 
 // ---------- Rendering ----------
 const $ = id => document.getElementById(id);
@@ -520,7 +542,7 @@ async function loadPlaces(){
   if(at !== place || tab !== "places") return;
   poiLayer.clearLayers();
   (list || []).forEach(p => {
-    p.marker = L.marker([p.lat, p.lon], {title:p.title, icon:L.divIcon({className:"", iconSize:[30,30], iconAnchor:[15,15], html:`<div class="poi">${poiIcon(p)}</div>`})})
+    p.marker = L.marker([p.lat, p.lon], {title:p.title, icon:L.divIcon({className:"", iconSize:[16,16], iconAnchor:[8,8], html:`<div class="poi"></div>`})})
       .on("click", () => { poiDetail = p; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render(); }).addTo(poiLayer);
   });
   place.pois = list;
@@ -532,9 +554,8 @@ function renderPlaces(){
   if(!list){ body.innerHTML = `<div class="err">Couldn't reach Wikipedia just now. Check your connection and try again.</div>`; return; }
   if(!list.length){ body.innerHTML = `<div class="empty"><b>No places found</b>Wikipedia has no articles located within ${Math.min(radius, 10)} km.</div>`; return; }
   body.innerHTML = `<h3>${list.length} places of interest within ${Math.min(radius, 10)} km</h3>${list.map((p, i) => `
-    <button type="button" class="row" data-i="${i}">
-      <span class="n" aria-hidden="true">${poiIcon(p)}</span>
-      ${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy">` : `<span class="ph" aria-hidden="true">${poiIcon(p)}</span>`}
+    <button type="button" class="row place" data-i="${i}">
+      ${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy">` : `<span class="ph" aria-hidden="true"></span>`}
       <span><span class="nm">${esc(p.title.replace(/, Victoria$/, ""))}</span>
         ${p.desc ? `<div class="sub">${esc(p.desc)}</div>` : ""}
         <div class="sub">${p.d < 1 ? `${Math.round(p.d*1000)} m` : `${p.d.toFixed(1)} km`} away</div></span>
@@ -548,7 +569,7 @@ async function renderPlace(p){
   poiLayer.eachLayer(m => m.getElement()?.querySelector(".poi")?.classList.toggle("on", m === p.marker));
   panVisible([p.lat, p.lon]);
   body.innerHTML = `<div class="dt"><button type="button" class="back" id="back">← All places</button>
-    <div class="eyebrow">${poiIcon(p)} ${p.d < 1 ? `${Math.round(p.d*1000)} m` : `${p.d.toFixed(1)} km`} away</div>
+    <div class="eyebrow">${p.d < 1 ? `${Math.round(p.d*1000)} m` : `${p.d.toFixed(1)} km`} away</div>
     <h2>${esc(p.title.replace(/, Victoria$/, ""))}</h2>
     ${p.desc ? `<div class="meta">${esc(p.desc.replace(/^\w/, c => c.toUpperCase()))}</div>` : ""}
     <div id="pinfo"><p class="meta">Loading…</p></div></div>`;
