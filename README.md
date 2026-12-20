@@ -16,6 +16,8 @@ Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). O
 - Dive sites and ideal conditions: [Scuba Doctor dive site map](https://www.scubadoctor.com.au/melbourne-dive-sites-map.htm).
 - Basemaps: Esri World Topo Map with World Hillshade, and Esri World Imagery. 3D terrain: AWS Terrain Tiles (Mapzen).
 
+- Fire danger ratings and Total Fire Bans: [CFA](https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings) (Bureau of Meteorology forecast). A GitHub Action (`.github/workflows/fire-danger.yml`) runs `tools/update-fire.ps1` every 30 minutes and saves `fire.json`, because browsers cannot read the CFA feed directly. GitHub pauses scheduled jobs after 60 days without commits; the job's own commits normally keep it running, but if ratings stop updating, re-enable it under Actions.
+
 Forecasts and ratings are a guide only. Check official warnings at the [BoM](https://www.bom.gov.au/vic/) and [CFA](https://www.cfa.vic.gov.au/warnings-restrictions), and check conditions on arrival.
 
 ## Files
@@ -29,6 +31,7 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `snorkel/guide.js` | Ideal-conditions notes per site |
 | `surf/index.html` | Surfing app (3D map, MapLibre GL with AWS terrain tiles) |
 | `serve.ps1` | Local preview server for Windows |
+| `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |
 | `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Home-screen app name and icons (iPhone: Share → Add to Home Screen) |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 

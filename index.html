@@ -45,6 +45,56 @@
   iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
   iframe[hidden] { display: none; }
   @media (max-width: 480px) { nav .name { display: none; } nav .open { display: none; } }
+  nav { flex-wrap: wrap; }
+
+  /* Fire danger button and panel (shared by all tabs) */
+  .firebtn {
+    margin-left: auto; border: 1px solid rgba(255,255,255,.25); background: var(--pill); color: var(--fg);
+    font: 600 14px/1 var(--font); padding: 7px 12px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .firebtn:hover { border-color: rgba(255,255,255,.6); }
+  .firebtn:focus-visible { outline: 2px solid #8fd1b0; outline-offset: 2px; }
+  .firebtn svg { width: 16px; height: 16px; }
+  .firebtn .lvl { font-size: 11px; padding: 3px 6px; border-radius: 4px; letter-spacing: .04em; }
+  .firebtn + .open { margin-left: 4px; }
+  .fdr-MODERATE { background: #64bf30; color: #10260a; }
+  .fdr-HIGH { background: #fedd3a; color: #3a3000; }
+  .fdr-EXTREME { background: #f78100; color: #2b1300; }
+  .fdr-CATASTROPHIC { background: #ad0909; color: #fff; }
+  .fdr-NONE { background: #e8e8e3; color: #444; }
+  .fire {
+    position: absolute; inset: 0; z-index: 10; background: rgba(15,25,20,.45); display: flex; justify-content: flex-end;
+  }
+  .fire[hidden] { display: none; }
+  .fire .sheet {
+    width: min(560px, 100%); height: 100%; overflow-y: auto; background: #fbfaf6; color: #1f2a22;
+    box-shadow: -8px 0 24px rgba(0,0,0,.25); padding: 16px 18px 24px; font: 15px/1.45 var(--font);
+  }
+  .fire .top { display: flex; align-items: flex-start; gap: 12px; }
+  .fire h2 { margin: 0; font-size: 22px; line-height: 1.15; }
+  .fire .meta { color: #5d6a60; font-size: 13px; }
+  .fire .close { margin-left: auto; border: 1px solid #d9dbd0; background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  .fire .days { display: flex; gap: 4px; flex-wrap: wrap; margin: 12px 0 10px; }
+  .fire .days button { border: 1px solid #d9dbd0; background: #fff; border-radius: 999px; padding: 5px 12px; cursor: pointer; font: 600 13px/1.2 var(--font); }
+  .fire .days button[aria-pressed="true"] { background: #1f3d33; color: #fff; border-color: #1f3d33; }
+  .fire .days button small { display: block; font-weight: 400; font-size: 11px; opacity: .8; }
+  .fire #fireMap { height: 300px; border-radius: 10px; border: 1px solid #d9dbd0; background: #e8eef0; }
+  .fire .tfb { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #ad0909; color: #fff; font-weight: 600; }
+  .fire h3 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #5d6a60; margin: 18px 0 6px; }
+  .fire .dist { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 10px; align-items: center; padding: 9px 10px; border-radius: 8px; background: #fff; border: 1px solid #ecebe4; margin-bottom: 5px; }
+  .fire .dist b { font-size: 15px; }
+  .fire .dist .where { grid-column: 1; font-size: 12.5px; color: #5d6a60; }
+  .fire .dist .badge { grid-row: 1 / span 2; grid-column: 2; font: 700 12px/1 var(--font); letter-spacing: .06em; padding: 7px 9px; border-radius: 6px; text-align: center; min-width: 104px; }
+  .fire .dist .ban { display: block; margin-top: 4px; font-size: 11px; background: #ad0909; color: #fff; border-radius: 4px; padding: 3px 5px; }
+  .fire .dist.here { border-color: #1f3d33; }
+  .fire .key { display: grid; gap: 5px; font-size: 13px; }
+  .fire .key div { display: flex; gap: 8px; align-items: center; }
+  .fire .key span { font: 700 11px/1 var(--font); padding: 5px 7px; border-radius: 4px; min-width: 96px; text-align: center; letter-spacing: .05em; }
+  .fire .note { font-size: 12px; color: #5d6a60; margin-top: 14px; }
+  .fire a { color: #1d5f7a; }
+  .fdr-pin { font: 700 10.5px/1.1 var(--font); padding: 4px 6px; border-radius: 5px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.35); text-align: center; transform: translate(-50%,-50%); position: absolute; }
+  .fdr-pin small { display: block; font-weight: 600; font-size: 9.5px; opacity: .85; letter-spacing: .02em; }
 </style>
 </head>
 <body>
@@ -58,12 +108,34 @@
     <button type="button" data-app="surf" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18c3 0 4-2 6-2s3 2 6 2 4-2 8-2"/><path d="M4 14c0-6 5-10 11-10-3 2-4 5-3 8 1 2 3 2 4 1"/></svg>Surfing</button>
   </div>
+  <button type="button" class="firebtn" id="fireBtn" aria-haspopup="dialog" aria-controls="fire">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-1 1-3 0-9z"/></svg>Fire danger<span class="lvl" id="fireLvl" hidden></span></button>
   <a class="open" id="openTab" href="camp/" target="_blank" rel="noopener">Open on its own ↗</a>
 </nav>
 <main>
   <iframe id="f-camp" title="Vic Camp Forecast" data-src="camp/"></iframe>
   <iframe id="f-snorkel" title="Melbourne Snorkel Check" data-src="snorkel/" hidden></iframe>
   <iframe id="f-surf" title="Vic Surf Check" data-src="surf/" hidden></iframe>
+  <div class="fire" id="fire" hidden>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="fireTitle">
+      <div class="top">
+        <div><h2 id="fireTitle">Fire danger ratings</h2><div class="meta" id="fireMeta">Loading…</div></div>
+        <button type="button" class="close" id="fireClose">Close</button>
+      </div>
+      <div class="days" id="fireDays" role="group" aria-label="Forecast day"></div>
+      <div id="fireMap" role="img" aria-label="Map of Victorian fire districts and their ratings"></div>
+      <div id="fireTfb"></div>
+      <div id="fireList"></div>
+      <h3>What the ratings mean</h3>
+      <div class="key">
+        <div><span class="fdr-MODERATE">MODERATE</span>Plan and prepare.</div>
+        <div><span class="fdr-HIGH">HIGH</span>Be ready to act.</div>
+        <div><span class="fdr-EXTREME">EXTREME</span>Take action now to protect life and property.</div>
+        <div><span class="fdr-CATASTROPHIC">CATASTROPHIC</span>For your survival, leave bushfire risk areas.</div>
+      </div>
+      <p class="note">Ratings are the Bureau of Meteorology forecast published by CFA, copied to this site every 30 minutes. On a Total Fire Ban day no fires may be lit in the open, including campfires. Always check <a href="https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings" target="_blank" rel="noopener">CFA</a> and the <a href="https://emergency.vic.gov.au/" target="_blank" rel="noopener">VicEmergency</a> app before you go.</p>
+    </section>
+  </div>
 </main>
 <script>
 // Both apps stay loaded once opened, so switching back keeps your place in each.
@@ -81,13 +153,130 @@ function show(app) {
   document.title = 'Vic Outdoors · ' + {camp: 'Camping', snorkel: 'Snorkelling', surf: 'Surfing'}[app];
   if (location.hash !== '#' + app) history.replaceState(null, '', '#' + app);
   try { localStorage.setItem('vo-app', app); } catch (e) {}
+  current = app;
+  if (FIRE) { fireButton(); if (!fireEl.hidden) renderFire(); }
 }
+
+// ---------- Fire danger (shared by all tabs) ----------
+// The 9 CFA fire districts, a rough centre for each map label, and some well-known places in each.
+const DISTRICTS = [
+  { name: 'Mallee', at: [-35.25, 142.2], where: 'Mildura, Hattah-Kulkyne, Wyperfeld' },
+  { name: 'Wimmera', at: [-36.6, 141.95], where: 'Grampians, Horsham, Little Desert, Mt Arapiles' },
+  { name: 'South West', at: [-38.0, 142.55], where: 'Great Ocean Road, Otways, Warrnambool, Portland' },
+  { name: 'North Central', at: [-36.75, 143.85], where: 'Bendigo, Castlemaine, Maryborough' },
+  { name: 'Northern Country', at: [-36.25, 145.3], where: 'Shepparton, Echuca, Seymour' },
+  { name: 'Central', at: [-37.72, 145.0], where: 'Melbourne, Geelong, Mornington Peninsula, Yarra Ranges' },
+  { name: 'North East', at: [-36.75, 147.05], where: 'High Country, Mt Buffalo, Mansfield, Wangaratta' },
+  { name: 'West and South Gippsland', at: [-38.35, 146.2], where: "Wilsons Prom, Phillip Island, Latrobe Valley" },
+  { name: 'East Gippsland', at: [-37.45, 148.35], where: 'Gippsland Lakes, Buchan, Cape Conran, Croajingolong' },
+];
+// Districts that each tab's map covers; these are listed first and marked.
+const NEARBY = {
+  camp: ['Wimmera', 'South West', 'Central', 'North East', 'West and South Gippsland', 'East Gippsland'],
+  snorkel: ['Central', 'South West', 'West and South Gippsland'],
+  surf: ['South West', 'Central', 'West and South Gippsland'],
+};
+const LEVELS = ['NONE', 'MODERATE', 'HIGH', 'EXTREME', 'CATASTROPHIC'];
+const lvl = r => { r = String(r || '').toUpperCase(); return LEVELS.includes(r) ? r : 'NONE'; };
+const label = r => r === 'NONE' ? 'NO RATING' : r;
+const fireEl = document.getElementById('fire');
+let FIRE = null, fireDay = 0, current = 'camp', fireMap = null, fireLayer = null;
+
+function melbToday() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+async function loadFire() {
+  try {
+    const r = await fetch('fire.json?v=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(), today = melbToday();
+    j.days = (j.days || []).filter(d => d.date >= today);
+    FIRE = j;
+  } catch (e) { FIRE = { days: [], error: true }; }
+  fireButton();
+  if (!fireEl.hidden) renderFire();
+}
+// The button shows today's highest rating across the districts this tab covers.
+function fireButton() {
+  const el = document.getElementById('fireLvl'), d = FIRE && FIRE.days[0];
+  if (!d) { el.hidden = true; return; }
+  const top = NEARBY[current].map(n => lvl(d.ratings[n])).sort((a, b) => LEVELS.indexOf(b) - LEVELS.indexOf(a))[0];
+  const ban = NEARBY[current].some(n => d.totalFireBan && d.totalFireBan[n]);
+  el.hidden = false;
+  el.className = 'lvl fdr-' + (ban ? 'CATASTROPHIC' : top);
+  el.textContent = ban ? 'TOTAL FIRE BAN' : label(top);
+}
+const dayName = (iso, i) => i === 0 && iso === melbToday() ? 'Today'
+  : new Date(iso + 'T12:00').toLocaleDateString('en-AU', { weekday: 'short' });
+function renderFire() {
+  const meta = document.getElementById('fireMeta');
+  if (!FIRE || FIRE.error || !FIRE.days.length) {
+    meta.innerHTML = 'Fire danger ratings aren\'t available right now. Check <a href="https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings" target="_blank" rel="noopener">CFA</a>.';
+    ['fireDays', 'fireTfb', 'fireList'].forEach(id => document.getElementById(id).innerHTML = '');
+    return;
+  }
+  fireDay = Math.min(fireDay, FIRE.days.length - 1);
+  const d = FIRE.days[fireDay];
+  meta.textContent = `CFA / Bureau of Meteorology forecast${d.issued ? ', issued ' + d.issued.replace(/ (\d\d:\d\d) PM$/, ' $1') : ''}`;
+  document.getElementById('fireDays').innerHTML = FIRE.days.map((x, i) =>
+    `<button type="button" data-i="${i}" aria-pressed="${i === fireDay}">${dayName(x.date, i)}<small>${new Date(x.date + 'T12:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}</small></button>`).join('');
+  document.querySelectorAll('#fireDays button').forEach(b => b.onclick = () => { fireDay = +b.dataset.i; renderFire(); });
+  const bans = DISTRICTS.filter(x => d.totalFireBan && d.totalFireBan[x.name]).map(x => x.name);
+  document.getElementById('fireTfb').innerHTML = bans.length
+    ? `<div class="tfb">Total Fire Ban: ${bans.join(', ')}. No campfires or other fires in the open.</div>` : '';
+  const near = NEARBY[current];
+  const order = [...DISTRICTS].sort((a, b) => (near.includes(a.name) ? 0 : 1) - (near.includes(b.name) ? 0 : 1));
+  const tabName = { camp: 'camping', snorkel: 'snorkelling', surf: 'surfing' }[current];
+  const row = x => {
+    const r = lvl(d.ratings[x.name]), ban = d.totalFireBan && d.totalFireBan[x.name];
+    return `<div class="dist${near.includes(x.name) ? ' here' : ''}"><b>${x.name}</b><span class="badge fdr-${r}">${label(r)}${ban ? '<span class="ban">TOTAL FIRE BAN</span>' : ''}</span><span class="where">${x.where}</span></div>`;
+  };
+  document.getElementById('fireList').innerHTML =
+    `<h3>Districts on the ${tabName} map</h3>` + order.filter(x => near.includes(x.name)).map(row).join('') +
+    `<h3>Rest of Victoria</h3>` + order.filter(x => !near.includes(x.name)).map(row).join('');
+  drawFireMap(d);
+}
+function drawFireMap(d) {
+  if (!window.L) return;
+  if (!fireMap) {
+    fireMap = L.map('fireMap', { zoomControl: false, attributionControl: true, scrollWheelZoom: false, zoomSnap: 0.25 });
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, attribution: 'Tiles &copy; Esri' }).addTo(fireMap);
+    fireLayer = L.layerGroup().addTo(fireMap);
+  }
+  // Fit Victoria once the panel is on screen, so the map knows its real size.
+  fireMap.invalidateSize();
+  fireMap.fitBounds([[-39.1, 141.0], [-34.1, 149.9]], { padding: [6, 6] });
+  fireLayer.clearLayers();
+  DISTRICTS.forEach(x => {
+    const r = lvl(d.ratings[x.name]), ban = d.totalFireBan && d.totalFireBan[x.name];
+    L.marker(x.at, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
+      html: `<div class="fdr-pin fdr-${ban ? 'CATASTROPHIC' : r}">${x.name.replace('West and South Gippsland', 'W &amp; S Gippsland')}<small>${ban ? 'TOTAL FIRE BAN' : label(r)}</small></div>` }) }).addTo(fireLayer);
+  });
+}
+// Leaflet is only loaded the first time the panel opens.
+function loadLeaflet() {
+  if (window.L || document.getElementById('leafletJs')) return;
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+  const js = document.createElement('script'); js.id = 'leafletJs'; js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+  js.onload = () => { if (FIRE && FIRE.days.length) drawFireMap(FIRE.days[fireDay]); };
+  document.head.append(css, js);
+}
+function openFire() { fireEl.hidden = false; loadLeaflet(); renderFire(); document.getElementById('fireClose').focus(); }
+function closeFire() { fireEl.hidden = true; document.getElementById('fireBtn').focus(); }
+document.getElementById('fireBtn').onclick = () => fireEl.hidden ? openFire() : closeFire();
+document.getElementById('fireClose').onclick = closeFire;
+fireEl.addEventListener('click', e => { if (e.target === fireEl) closeFire(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !fireEl.hidden) closeFire(); });
 document.querySelector('.toggle').addEventListener('click', e => {
   const b = e.target.closest('button[data-app]'); if (b) show(b.dataset.app);
 });
 let start = location.hash.slice(1);
 if (!APPS.includes(start)) { try { start = localStorage.getItem('vo-app'); } catch (e) {} }
 show(start || 'camp');
+loadFire();
+setInterval(loadFire, 30 * 60 * 1000);
 </script>
 </body>
 </html>

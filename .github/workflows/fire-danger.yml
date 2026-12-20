@@ -1,0 +1,35 @@
+# Copies CFA's fire danger ratings into fire.json every 30 minutes, so the site can show them
+# (browsers can't read CFA's feed directly). Only commits when the ratings change.
+name: Update fire danger ratings
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fire-danger
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download ratings
+        shell: pwsh
+        run: ./tools/update-fire.ps1
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- fire.json; then
+            echo "No change."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add fire.json
+            git commit -m "Update fire danger ratings"
+            git push
+          fi
