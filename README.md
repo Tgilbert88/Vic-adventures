@@ -37,6 +37,7 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `locate-leaflet.js` | "Locate me" button shared by the camping and snorkelling maps |
 | `serve.ps1` | Local preview server for Windows |
 | `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |
+| `fire-districts.geojson` | Victoria's 9 fire districts for the fire map, simplified from the Bureau of Meteorology's fire weather district boundaries (IDM00007) |
 | `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Home-screen app name and icons (iPhone: Share → Add to Home Screen) |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 

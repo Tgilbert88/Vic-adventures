@@ -147,7 +147,7 @@
       </div>
       <div class="days" id="fireDays" role="group" aria-label="Forecast day"></div>
       <div id="fireMap" role="img" aria-label="Map of Victorian fire districts and their ratings"></div>
-      <p class="meta" style="margin:4px 0 0">Dots are key towns, coloured by their district's rating: zoom in (pinch or +) to see their names. Districts follow council boundaries; check the <a href="https://www.cfa.vic.gov.au/warnings-restrictions/find-your-fire-district" target="_blank" rel="noopener">CFA district finder</a> if you're near an edge.</p>
+      <p class="meta" style="margin:4px 0 0">Shaded areas are the fire districts, and dots are key towns; zoom in (pinch or +) to see town names. Borders from the Bureau of Meteorology; check the <a href="https://www.cfa.vic.gov.au/warnings-restrictions/find-your-fire-district" target="_blank" rel="noopener">CFA district finder</a> if you're near an edge.</p>
       <div id="fireTfb"></div>
       <div id="fireList"></div>
       <h3>What the ratings mean</h3>
@@ -182,16 +182,17 @@ function show(app) {
 }
 
 // ---------- Fire danger (shared by all tabs) ----------
-// The 9 CFA fire districts, a rough centre for each map label, and some well-known places in each.
+// The 9 fire districts, a label position inside each, and well-known places in each (checked against the
+// Bureau of Meteorology district borders in fire-districts.geojson).
 const DISTRICTS = [
   { name: 'Mallee', at: [-35.25, 142.2], where: 'Mildura, Hattah-Kulkyne, Wyperfeld' },
   { name: 'Wimmera', at: [-36.6, 141.95], where: 'Grampians, Horsham, Little Desert, Mt Arapiles' },
-  { name: 'South West', at: [-38.0, 142.55], where: 'Great Ocean Road, Otways, Warrnambool, Portland' },
-  { name: 'North Central', at: [-36.75, 143.85], where: 'Bendigo, Castlemaine, Maryborough' },
-  { name: 'Northern Country', at: [-36.25, 145.3], where: 'Shepparton, Echuca, Seymour' },
-  { name: 'Central', at: [-37.42, 144.8], where: 'Melbourne, Geelong, Mornington Peninsula, Yarra Ranges' },
+  { name: 'South West', at: [-38.0, 142.55], where: 'Apollo Bay, Otways, Warrnambool, Portland, Ararat' },
+  { name: 'North Central', at: [-37.15, 143.75], where: 'Castlemaine, Maryborough, Seymour' },
+  { name: 'Northern Country', at: [-36.25, 145.3], where: 'Bendigo, Shepparton, Echuca' },
+  { name: 'Central', at: [-37.42, 144.8], where: 'Melbourne, Geelong, Ballarat, Surf Coast, Mornington Peninsula, Phillip Island' },
   { name: 'North East', at: [-36.75, 147.05], where: 'High Country, Mt Buffalo, Mansfield, Wangaratta' },
-  { name: 'West and South Gippsland', at: [-38.55, 146.25], where: "Wilsons Prom, Phillip Island, Latrobe Valley" },
+  { name: 'West and South Gippsland', at: [-38.55, 146.25], where: "Wilsons Prom, Latrobe Valley, Sale" },
   { name: 'East Gippsland', at: [-37.45, 148.35], where: 'Gippsland Lakes, Buchan, Cape Conran, Croajingolong' },
 ];
 // Key towns and cities on the fire map: [name, lat, lon, CFA district, label side ('l' = left of the dot)].
@@ -200,11 +201,11 @@ const FIRE_TOWNS = [
   ['Horsham', -36.71, 142.20, 'Wimmera'], ['Nhill', -36.33, 141.65, 'Wimmera'], ['Stawell', -37.06, 142.78, 'Wimmera'],
   ['Hamilton', -37.74, 142.02, 'South West'], ['Portland', -38.34, 141.60, 'South West'], ['Warrnambool', -38.38, 142.48, 'South West'],
   ['Colac', -38.34, 143.59, 'South West'], ['Apollo Bay', -38.76, 143.67, 'South West'],
-  ['Bendigo', -36.76, 144.28, 'North Central'], ['Maryborough', -37.05, 143.74, 'North Central', 'l'], ['Castlemaine', -37.07, 144.22, 'North Central'],
+  ['Bendigo', -36.76, 144.28, 'Northern Country'], ['Maryborough', -37.05, 143.74, 'North Central', 'l'], ['Castlemaine', -37.07, 144.22, 'North Central'],
   ['Echuca', -36.13, 144.75, 'Northern Country'], ['Shepparton', -36.38, 145.40, 'Northern Country'], ['Cobram', -35.92, 145.65, 'Northern Country'],
   ['Wangaratta', -36.36, 146.31, 'North East'], ['Wodonga', -36.12, 146.89, 'North East'], ['Bright', -36.73, 146.96, 'North East'], ['Mansfield', -37.05, 146.08, 'North East'],
   ['Melbourne', -37.81, 144.96, 'Central', 'l'], ['Geelong', -38.15, 144.36, 'Central', 'l'], ['Healesville', -37.65, 145.52, 'Central'],
-  ['Traralgon', -38.20, 146.54, 'West and South Gippsland'], ['Warragul', -38.16, 145.93, 'West and South Gippsland'], ['Wonthaggi', -38.61, 145.59, 'West and South Gippsland'],
+  ['Traralgon', -38.20, 146.54, 'West and South Gippsland'], ['Warragul', -38.16, 145.93, 'West and South Gippsland'], ['Wonthaggi', -38.61, 145.59, 'Central'],
   ['Sale', -38.11, 147.07, 'West and South Gippsland'],
   ['Bairnsdale', -37.82, 147.61, 'East Gippsland'], ['Omeo', -37.10, 147.60, 'East Gippsland'], ['Orbost', -37.70, 148.46, 'East Gippsland'], ['Mallacoota', -37.56, 149.76, 'East Gippsland', 'l'],
 ];
@@ -277,6 +278,12 @@ function renderFire() {
     `<h3>Rest of Victoria</h3>` + order.filter(x => !near.includes(x.name)).map(row).join('');
   drawFireMap(d);
 }
+const FDR_COLOURS = { NONE: '#e8e8e3', MODERATE: '#64bf30', HIGH: '#fedd3a', EXTREME: '#f78100', CATASTROPHIC: '#ad0909' };
+let fireBorders = null, fireBordersP = null, fireDayDrawn = -1;
+function loadFireBorders() {
+  if (!fireBordersP) fireBordersP = fetch('fire-districts.geojson').then(r => r.ok ? r.json() : null).catch(() => { fireBordersP = null; return null; });
+  return fireBordersP;
+}
 function drawFireMap(d) {
   if (!window.L) return;
   if (!fireMap) {
@@ -293,6 +300,17 @@ function drawFireMap(d) {
   fireMap.fitBounds([[-39.1, 141.0], [-34.1, 149.9]], { padding: [6, 6] });
   fireZoom0 = fireMap.getZoom(); fireMap.getContainer().classList.remove('zin');
   fireLayer.clearLayers();
+  // District borders (Bureau of Meteorology fire weather districts), shaded in each district's rating colour.
+  loadFireBorders().then(gj => {
+    if (!gj || fireDay !== fireDayDrawn) return;
+    fireBorders && fireBorders.remove();
+    fireBorders = L.geoJSON(gj, { interactive: false, style: f => {
+      const n = f.properties.DIST_NAME, ban = d.totalFireBan && d.totalFireBan[n];
+      return { color: '#2b2f2c', weight: 1.4, opacity: .8, fillColor: FDR_COLOURS[ban ? 'CATASTROPHIC' : lvl(d.ratings[n])], fillOpacity: .32 };
+    } }).addTo(fireMap);
+    fireBorders.bringToBack();
+  });
+  fireDayDrawn = fireDay;
   // Key towns, each dotted in its district's rating colour, so you can see which district a place falls in.
   FIRE_TOWNS.forEach(([name, lat, lon, dist, side]) => {
     const r = lvl(d.ratings[dist]), ban = d.totalFireBan && d.totalFireBan[dist];
