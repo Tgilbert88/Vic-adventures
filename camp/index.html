@@ -230,9 +230,9 @@ aside {
 .pin {
   display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 2px; border-radius: 999px;
   background: var(--chip); color: var(--fg); box-shadow: var(--shadow); border: 2px solid var(--accent);
-  font: 700 13px/1 var(--font-display); white-space: nowrap; transform: translate(-50%, -50%); cursor: pointer;
+  font: 700 11.5px/1 var(--font-display); white-space: nowrap; transform: translate(-50%, -50%); cursor: pointer;
 }
-.pin svg { width: 24px; height: 24px; }
+.pin svg { width: 20px; height: 20px; }
 .pin.b-great { border-color: var(--great); } .pin.b-good { border-color: var(--good); }
 .pin.b-fair { border-color: var(--fair); } .pin.b-poor { border-color: var(--poor); }
 .pin .pin-score { font-size: 11px; padding: 2px 4px; border-radius: 4px; color: #fff; margin-left: 2px; }
@@ -295,7 +295,7 @@ aside {
 .dot-no { background: #d63a2a; }
 .dot-some { background: #e8a317; }
 .dot-na { background: transparent; box-shadow: inset 0 0 0 1.5px var(--cloud-dark); }
-.pin .dot { margin: 0 1px 0 4px; }
+.pin .dot { margin: 0 1px 0 3px; width: 8px; height: 8px; }
 .legend .dot { margin-right: 0; width: 12px; height: 12px; }
 .filters .dot { margin-right: 4px; }
 .avail-line { font-size: 13px; margin: -4px 0 8px; display: flex; align-items: center; }
@@ -309,7 +309,7 @@ aside {
 .tr-better { color: var(--great); }
 .tr-steady { color: var(--muted); }
 .tr-worse { color: var(--poor); }
-.pin .ampm svg:not(.arrow) { width: 22px; height: 22px; }
+.pin .ampm svg:not(.arrow) { width: 18px; height: 18px; }
 .wx .ampm svg:not(.arrow) { width: 26px; height: 26px; }
 .pop td .ampm svg:not(.arrow) { width: 24px; height: 24px; display: block; }
 .leaflet-control-layers { background: var(--panel); color: var(--fg); }
@@ -321,6 +321,11 @@ aside {
   aside { width: auto; border-left: 0; border-top: 1px solid var(--line); flex: none; }
   #list { overflow: visible; flex: none; }
   .brand h1 { font-size: 22px; }
+  /* The four days, 4-day overall and 7-day buttons share one row on a phone. */
+  .days { flex-wrap: nowrap; gap: 3px; width: 100%; flex-basis: 100%; }
+  .days button { flex: 1 1 0; min-width: 0; padding: 4px 1px; border-radius: 12px; font-size: 12.5px; letter-spacing: .01em; text-align: center; white-space: nowrap; }
+  .days button small { font-size: 9px; white-space: nowrap; letter-spacing: 0; }
+  .days button[data-day="all"], .days button[data-day="week"] { flex-grow: 1.15; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -641,6 +646,8 @@ const savePrefs = () => { try { localStorage.setItem('vcf-prefs', JSON.stringify
 
 // ---------- Map ----------
 const VIC_BOUNDS = L.latLngBounds([-39.2, 140.9], [-33.9, 150.0]);
+// Opening view: Melbourne in the middle, the Grampians to the west and Wilsons Prom to the east.
+const START_BOUNDS = L.latLngBounds([-39.1, 142.3], [-36.5, 147.6]);
 const map = L.map('map', { zoomSnap: 0.25, minZoom: 5 }).setView([-37.0, 145.3], 6.5);
 // The map can start in a hidden or zero-size container (e.g. a background tab), so fit Victoria
 // once it first has a real size, and keep Leaflet in step with later resizes.
@@ -651,7 +658,7 @@ const mapEl = document.getElementById('map');
 new ResizeObserver(() => {
   if (mapEl.clientWidth < 50 || mapEl.clientHeight < 50) return;
   map.invalidateSize();
-  if (!userMoved) map.fitBounds(VIC_BOUNDS, { padding: [10, 10], animate: false });
+  if (!userMoved) map.fitBounds(START_BOUNDS, { padding: [4, 4], animate: false });
 }).observe(mapEl);
 const dark = matchMedia('(prefers-color-scheme: dark)').matches;
 const esri = (svc, maxZoom = 19) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {
