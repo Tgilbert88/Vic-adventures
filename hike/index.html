@@ -49,6 +49,11 @@ table.fc td{padding:6px 4px;border-top:1px solid var(--line)}
 <section class="sheet" id="sheet" aria-label="Walks">
   <button type="button" class="grab" id="grab" aria-label="Expand or shrink the panel"><span></span></button>
   <div class="head" id="head"></div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button type="button" role="tab" data-tab="near" aria-selected="true">Near you</button>
+    <button type="button" role="tab" data-tab="parks" aria-selected="false">By park</button>
+    <button type="button" role="tab" data-tab="trails" aria-selected="false">Long trails</button>
+  </div>
   <div class="scroll" id="scroll" aria-live="polite">
     <nav class="chips" id="chips" aria-label="Walk length"></nav>
     <div class="body" id="body"></div>
@@ -58,6 +63,7 @@ table.fc td{padding:6px 4px;border-top:1px solid var(--line)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../locate-leaflet.js"></script>
 <script src="../ui/sheet.js"></script>
+<script src="parks.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -77,6 +83,7 @@ const LENGTHS = [
 // Overpass servers for the live "more tracks nearby" search; the next is tried if one is busy.
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 
+let PICKS = [], view = "near";
 let WALKS = [], place = {lat:-37.8136, lon:144.9631, name:"Melbourne"}, len = "all", detail = null, extra = null, extraState = "idle";
 const cache = new Map();
 const memo = (k, f) => { if(!cache.has(k)) cache.set(k, f().catch(e => { cache.delete(k); throw e; })); return cache.get(k); };
@@ -139,13 +146,34 @@ async function setPlace(lat, lon, name){
 
 // Closest point of each walk to the chosen spot.
 function closest(w){
-  let best = Infinity, pt = w.start;
-  for(const l of w.lines) for(const p of l){ const d = km(place.lat, place.lon, p[0], p[1]); if(d < best){ best = d; pt = p; } }
+  let best = km(place.lat, place.lon, w.start[0], w.start[1]), pt = w.start;
+  for(const l of w.lines || []) for(const p of l){ const d = km(place.lat, place.lon, p[0], p[1]); if(d < best){ best = d; pt = p; } }
   return {d:best, pt};
 }
+// Near you: the popular walks from the park list plus every mapped walk (without repeating a mapped walk
+// that is already in the park list).
 function nearby(){
-  const t = LENGTHS.find(x => x.id === len).test;
-  return WALKS.filter(w => t(w.km)).map(w => ({w, ...closest(w)})).sort((a, b) => a.d - b.d);
+  const t = LENGTHS.find(x => x.id === len).test, linked = new Set(PICKS.map(p => p.osmId).filter(Boolean));
+  return [...PICKS, ...WALKS.filter(w => !linked.has(w.id))].filter(w => t(w.km)).map(w => ({w, ...closest(w)})).sort((a, b) => a.d - b.d);
+}
+const away = d => d < 0.1 ? "here" : d < 1 ? "under 1 km away" : Math.round(d) + " km away";
+// Popular walks from parks.js, joined to their OpenStreetMap route where there is one.
+function buildPicks(){
+  PICKS = [];
+  PARKS.forEach((p, pi) => p.walks.forEach((x, wi) => {
+    const o = x.osm && WALKS.find(w => w.name === x.osm);
+    PICKS.push({...x, id:`p${pi}-${wi}`, pick:true, park:p.park, parkAlt:p.alt, region:p.region,
+      start: o ? o.start : [x.lat, x.lon], lines: o ? o.lines : null, osmId: o ? o.id : null});
+  }));
+}
+const pickLayer = L.layerGroup().addTo(map);
+function drawPicks(){
+  pickLayer.clearLayers();
+  PICKS.forEach(w => {
+    const m = L.circleMarker([w.lat, w.lon], {radius:6, color:"#fff", weight:2, fillColor:"#ff6a3d", fillOpacity:1});
+    m.bindTooltip(esc(w.name)); m.on("click", e => { L.DomEvent.stopPropagation(e); openWalk(w); });
+    pickLayer.addLayer(m);
+  });
 }
 
 // ---------- More tracks nearby (live from OpenStreetMap) ----------
@@ -212,7 +240,7 @@ $("search").onsubmit = async e => {
   e.preventDefault();
   const q = $("q").value.trim(); if(!q) return;
   $("q").blur();
-  const hit = WALKS.find(w => w.name.toLowerCase().includes(q.toLowerCase()));
+  const hit = [...PICKS, ...WALKS].find(w => w.name.toLowerCase().includes(q.toLowerCase()));
   if(hit){ openWalk(hit); return; }
   try {
     const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&viewbox=140.9,-33.9,150,-39.2&q=" + encodeURIComponent(q));
@@ -223,37 +251,60 @@ $("search").onsubmit = async e => {
 };
 
 // ---------- Panel ----------
+// One row in a walk list. Popular walks show their grade and time; mapped walks their network.
+function walkRow(w, d){
+  const col = w.pick ? "#ff6a3d" : netOf(w)[1];
+  const sub = w.pick ? `${esc(w.grade)} · ${esc(w.type)}${d != null ? " · " + away(d) : ""}`
+    : `${netOf(w)[0]}${w.roundtrip === "yes" ? " · Circuit" : ""}${w.sections ? ` · ${w.sections.length} sections` : ""}${d != null ? " · " + away(d) : ""}`;
+  return `<button type="button" class="row walk" data-w="${w.id}"><span class="bar" style="background:${col}"></span>
+    <span><span class="nm">${esc(w.name)}</span><div class="sub">${sub}</div></span>
+    <span class="len">${w.km} km<small>${w.pick ? esc(w.time) : hours(w.km)}</small></span></button>`;
+}
+const findWalk = id => PICKS.find(w => w.id === id) || WALKS.find(w => String(w.id) === id);
+function bindRows(box){ box.querySelectorAll(".row[data-w]").forEach(b => b.onclick = () => openWalk(findWalk(b.dataset.w))); }
+
 function render(){
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === view));
   if(detail) return renderWalk(detail);
+  $("chips").hidden = view !== "near";
+  if(!WALKS.length){ $("body").innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`; return; }
+  if(view === "parks") return renderParks();
+  if(view === "trails") return renderTrails();
   $("head").innerHTML = `<div class="where"><b>Walks near ${esc(place.name)}</b><small>Tap the map or search to look somewhere else</small></div>`;
-  $("chips").hidden = false;
   $("chips").innerHTML = LENGTHS.map(l => `<button type="button" data-l="${l.id}" aria-pressed="${l.id === len}">${l.label}</button>`).join("");
   $("chips").querySelectorAll("button").forEach(b => b.onclick = () => { len = b.dataset.l; render(); });
-  if(!WALKS.length){ $("body").innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`; return; }
-  const list = nearby().slice(0, 15);
-  $("body").innerHTML = `<div class="key"><span><i style="background:${NET.nwn[1]}"></i>Long-distance</span><span><i style="background:${NET.rwn[1]}"></i>Regional</span><span><i style="background:${NET.lwn[1]}"></i>Local</span></div>
-    <h3>Mapped walks</h3>` +
-    list.map(({w, d}) => `<button type="button" class="row walk" data-id="${w.id}"><span class="bar" style="background:${netOf(w)[1]}"></span>
-      <span><span class="nm">${esc(w.name)}</span><div class="sub">${netOf(w)[0]}${w.roundtrip === "yes" ? " · Circuit" : ""} · ${d < 0.1 ? "starts here" : d < 1 ? "under 1 km away" : Math.round(d) + " km away"}</div></span>
-      <span class="len">${w.km} km<small>${hours(w.km)}</small></span></button>`).join("") +
+  $("body").innerHTML = `<div class="key"><span><i style="background:#ff6a3d"></i>Popular walk</span><span><i style="background:${NET.nwn[1]}"></i>Long-distance</span><span><i style="background:${NET.rwn[1]}"></i>Regional</span><span><i style="background:${NET.lwn[1]}"></i>Local</span></div>` +
+    nearby().slice(0, 20).map(({w, d}) => walkRow(w, d)).join("") +
     `<div id="extra"></div>
-    <p class="note">Walks are routes mapped in <a href="https://www.openstreetmap.org/">OpenStreetMap</a> by volunteers, so some walks are missing and lengths are measured from the map. Check Parks Victoria for track closures before you go.</p>`;
-  $("body").querySelectorAll(".row[data-id]").forEach(b => b.onclick = () => openWalk(WALKS.find(w => w.id === +b.dataset.id)));
+    <p class="note">Popular walks are a hand-picked list with approximate distances and times. Other walks are routes mapped in <a href="https://www.openstreetmap.org/">OpenStreetMap</a> by volunteers, so some are missing and lengths are measured from the map. Check Parks Victoria for track closures before you go.</p>`;
+  bindRows($("body"));
   renderExtra();
 }
+
+// By park: each park's popular walks, nearest park first.
+function renderParks(){
+  $("head").innerHTML = `<div class="where"><b>Top walks by park</b><small>Nearest to ${esc(place.name)} first</small></div>`;
+  const parks = PARKS.map((p, i) => ({p, walks:PICKS.filter(w => w.park === p.park)}))
+    .map(x => ({...x, d:Math.min(...x.walks.map(w => closest(w).d))})).sort((a, b) => a.d - b.d);
+  $("body").innerHTML = parks.map(({p, walks, d}) => `<h3>${esc(p.park)}${p.alt ? " · " + esc(p.alt) : ""} <span style="text-transform:none;letter-spacing:0;font-weight:700">· ${away(d)}</span></h3>` +
+    walks.slice(0, 5).map(w => walkRow(w)).join("")).join("") +
+    `<p class="note">A hand-picked list of popular walks; distances and times are approximate. Check Parks Victoria for closures and current conditions.</p>`;
+  bindRows($("body"));
+}
+
+// Long trails, each split into sections between its campsites.
+function renderTrails(){
+  $("head").innerHTML = `<div class="where"><b>Long-distance trails</b><small>Split into sections between campsites</small></div>`;
+  const list = WALKS.filter(w => w.sections).map(w => ({w, d:closest(w).d})).sort((a, b) => a.d - b.d);
+  $("body").innerHTML = list.map(({w, d}) => walkRow(w, d)).join("") +
+    `<p class="note">Sections run between the hike-in camps and huts mapped along each trail in OpenStreetMap, so they are a guide to day stages rather than the official itinerary. Many trail campsites must be booked with Parks Victoria.</p>`;
+  bindRows($("body"));
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { view = b.dataset.tab; detail = null; hiLayer.clearLayers(); $("scroll").scrollTop = 0; render(); });
 
 // Rough walking time: 4 km an hour on the flat, plus an hour for every 600 m of climbing when known.
 const hours = (k, up = 0) => { const h = k / 4 + up / 600; return h < 1 ? Math.max(10, Math.round(h * 6) * 10) + " min" : h < 10 ? (Math.round(h * 2) / 2) + " h" : "about " + Math.ceil(h / 6) + " days"; };
 
-function openWalk(w){
-  detail = w; $("scroll").scrollTop = 0; if(size === 0) setSize(1);
-  hiLayer.clearLayers();
-  L.polyline(w.lines, {color:"#fff", weight:9, opacity:0.9}).addTo(hiLayer);
-  L.polyline(w.lines, {color:"#ff6a3d", weight:5}).addTo(hiLayer);
-  L.circleMarker(w.start, {radius:7, color:"#fff", weight:3, fillColor:"#0d4a63", fillOpacity:1}).bindTooltip("Start").addTo(hiLayer);
-  panVisible(L.latLngBounds(w.lines.flat()));
-  render();
-}
 
 // Heights along the walk from Open-Meteo (up to 100 points), for climb, high point and a profile.
 function samplePoints(w){
@@ -289,37 +340,73 @@ function profileSvg(h){
     <text x="${W-4}" y="${H-3}" font-size="11" fill="#5f6d75" font-weight="700" text-anchor="end">${dx.toFixed(1)} km</text></svg>`;
 }
 
+
+function openWalk(w){
+  detail = w; $("scroll").scrollTop = 0; if(size === 0) setSize(1);
+  hiLayer.clearLayers();
+  // A section is drawn over its whole trail, so you can see where it sits.
+  if(w.parent) L.polyline(w.parent.lines, {color:"#7b3fa8", weight:3, opacity:0.5}).addTo(hiLayer);
+  if(w.lines){
+    L.polyline(w.lines, {color:"#fff", weight:9, opacity:0.9}).addTo(hiLayer);
+    L.polyline(w.lines, {color:"#ff6a3d", weight:5}).addTo(hiLayer);
+    L.circleMarker(w.start, {radius:7, color:"#fff", weight:3, fillColor:"#0d4a63", fillOpacity:1}).bindTooltip("Start").addTo(hiLayer);
+    panVisible(L.latLngBounds(w.lines.flat()));
+  } else {
+    L.circleMarker(w.start, {radius:10, color:"#fff", weight:3, fillColor:"#ff6a3d", fillOpacity:1}).bindTooltip(w.pin === "start" ? "Start" : esc(w.name)).addTo(hiLayer);
+    panVisible(L.latLngBounds([w.start]).pad(0.02));
+  }
+  render();
+}
+
 function renderWalk(w){
   $("chips").hidden = true;
   const d = closest(w).d;
-  $("head").innerHTML = `<div class="where"><b>${esc(w.name)}</b><small>${w.extra ? "Mapped walking path" : netOf(w)[0] + " walk"} · ${d < 0.1 ? "here" : d < 1 ? "under 1 km" : Math.round(d) + " km"} from ${esc(place.name)}</small></div>`;
+  const kind = w.pick ? esc(w.park) : w.parent ? `Section ${w.n} of ${w.parent.sections.length} · ${esc(w.parent.name)}` : w.extra ? "Mapped walking path" : netOf(w)[0] + " walk";
+  $("head").innerHTML = `<div class="where"><b>${esc(w.name)}</b><small>${kind} · ${d < 0.1 ? "here" : d < 1 ? "under 1 km" : Math.round(d) + " km"} from ${esc(place.name)}</small></div>`;
   const facts = [];
-  if(!w.extra){
+  if(w.pick){
+    facts.push(`${esc(w.grade)} · ${w.type === "loop" ? "loop: finishes where it starts" : w.type === "return" ? "return: out and back the same way" : "one way: arrange a car shuffle"}`);
+    facts.push(`${w.pin === "start" ? "The map pin marks the start." : "The map pin marks the " + (/falls/i.test(w.name) ? "falls" : /beach|bay|cove/i.test(w.name) ? "beach" : "destination") + "; check the start point before you go."}`);
+  } else if(w.parent){
+    facts.push(`Part of the ${esc(w.parent.name)} (${w.parent.km} km)`);
+    if(w.n < w.parent.sections.length) facts.push(`Ends at ${esc(w.name.split(" to ").pop())}; check whether the campsite must be booked`);
+  } else if(!w.extra){
     facts.push(w.roundtrip === "yes" ? "Circuit: finishes where it starts" : w.roundtrip === "no" ? "One way: arrange a car shuffle or walk back" : "");
     if(w.from || w.to) facts.push(`From ${esc(w.from || "?")} to ${esc(w.to || "?")}`);
     if(w.operator) facts.push(`Managed by ${esc(w.operator)}`);
     if(w.distance && !/^\s*$/.test(w.distance)) facts.push(`Signposted length: ${esc(w.distance)}${/km|m\b/.test(w.distance) ? "" : " km"}`);
   }
-  $("body").innerHTML = `<button type="button" class="back" id="back">&larr; All walks</button>
+  const back = w.parent ? `&larr; ${esc(w.parent.name)}` : "&larr; All walks";
+  const lenTxt = w.pick ? `${w.km} km` : `${w.extra ? w.km.toFixed(1) : w.km} km`;
+  $("body").innerHTML = `<button type="button" class="back" id="back">${back}</button>
     <div class="dt">
-      <div class="stats"><div><b>${w.extra ? w.km.toFixed(1) : w.km} km</b><small>${w.extra ? "mapped path" : "route length"}</small></div><div id="sUp"><b>…</b><small>total climb</small></div><div id="sTime"><b>${hours(w.km)}</b><small>walking time</small></div></div>
-      ${w.description || w.note ? `<div class="card"><h4>About</h4><p>${esc(w.description || w.note)}</p></div>` : ""}
+      <div class="stats"><div><b>${lenTxt}</b><small>${w.pick ? "about, " + esc(w.type) : w.parent ? "section" : w.extra ? "mapped path" : "route length"}</small></div>
+        <div id="sUp"><b>${w.lines ? "…" : esc(w.grade)}</b><small>${w.lines ? "total climb" : "grade"}</small></div>
+        <div id="sTime"><b>${w.pick ? esc(w.time) : hours(w.km)}</b><small>walking time</small></div></div>
+      ${w.about || w.description || w.note ? `<div class="card"><h4>About</h4><p>${esc(w.about || w.description || w.note)}</p></div>` : ""}
       ${facts.filter(Boolean).length ? `<div class="card"><h4>Route</h4><ul class="facts">${facts.filter(Boolean).map(f => `<li>${f}</li>`).join("")}</ul></div>` : ""}
-      <div class="card profile"><h4>Height profile</h4><div id="prof"><div class="skeleton" style="height:110px"></div></div></div>
-      <div class="card"><h4>4-day forecast at the start</h4><div id="wx"><div class="skeleton" style="height:90px"></div></div></div>
+      ${w.sections ? `<div class="card"><h4>Sections</h4><p class="meta" style="margin-bottom:6px">Between the campsites along the trail; tap one for its map, climb and forecast.</p>
+        ${w.sections.map((s, i) => `<button type="button" class="row walk" data-s="${i}"><span class="bar" style="background:#7b3fa8"></span>
+          <span><span class="nm">${i + 1}. ${esc(s.name)}</span></span><span class="len">${s.km} km<small>${hours(s.km)}</small></span></button>`).join("")}</div>` : ""}
+      ${w.lines ? `<div class="card profile"><h4>Height profile</h4><div id="prof"><div class="skeleton" style="height:110px"></div></div></div>` : ""}
+      <div class="card"><h4>4-day forecast</h4><div id="wx"><div class="skeleton" style="height:90px"></div></div></div>
       <div class="btns">
-        <a href="https://www.google.com/maps/dir/?api=1&destination=${w.start[0]},${w.start[1]}" target="_blank" rel="noopener">Directions to start</a>
-        ${w.extra ? "" : `<a class="alt" href="https://www.openstreetmap.org/relation/${w.id}" target="_blank" rel="noopener">OpenStreetMap</a>`}
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${w.start[0]},${w.start[1]}" target="_blank" rel="noopener">Directions${w.pick && w.pin !== "start" ? "" : " to start"}</a>
+        ${w.extra || w.pick && !w.osmId ? "" : `<a class="alt" href="https://www.openstreetmap.org/relation/${w.parent ? w.parent.id : w.osmId || w.id}" target="_blank" rel="noopener">OpenStreetMap</a>`}
         ${w.website ? `<a class="alt" href="${esc(w.website)}" target="_blank" rel="noopener">Website</a>` : ""}
         ${w.wikipedia ? `<a class="alt" href="https://en.wikipedia.org/wiki/${encodeURIComponent((w.wikipedia.split(":")[1] || w.wikipedia).replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia</a>` : ""}
       </div>
-      <p class="note">Length is measured from OpenStreetMap; heights are from a 90 m terrain model, so short climbs may be missed. Times assume about 4 km an hour plus an hour for each 600 m of climbing. Check Parks Victoria for closures and the fire danger before you go.</p>
+      <p class="note">${w.pick ? "Distance, grade and time are approximate. " : "Length is measured from OpenStreetMap. "}${w.lines ? "Heights are from a 90 m terrain model, so short climbs may be missed. " : ""}Check Parks Victoria for closures and the fire danger before you go.</p>
     </div>`;
-  $("back").onclick = () => { detail = null; hiLayer.clearLayers(); render(); };
-  getHeights(w).then(h => {
+  $("back").onclick = () => { if(w.parent) openWalk(w.parent); else { detail = null; hiLayer.clearLayers(); render(); } };
+  if(w.sections) $("body").querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.s, s = w.sections[i];
+    openWalk({...s, id:`${w.id}-s${i}`, n:i + 1, parent:w});
+  });
+  if(w.lines) getHeights(w).then(h => {
     if(detail !== w) return;
     $("sUp").innerHTML = `<b>${Math.round(h.up)} m</b><small>total climb</small>`;
-    $("sTime").innerHTML = `<b>${hours(w.km, w.lines.length === 1 || w.roundtrip ? h.up : 0)}</b><small>walking time</small>`;
+    if(!w.pick) $("sTime").innerHTML = `<b>${hours(w.km, w.lines.length === 1 || w.roundtrip ? h.up : 0)}</b><small>walking time</small>`;
     $("prof").innerHTML = profileSvg(h) + `<p class="meta">Highest point ${Math.round(h.hi)} m, lowest ${Math.round(h.lo)} m.${w.lines.length > 1 ? " Profile follows the longest section." : ""}</p>`;
   }).catch(() => { if(detail === w){ $("prof").innerHTML = `<p class="meta">Couldn't load heights.</p>`; $("sUp").innerHTML = `<b>–</b><small>total climb</small>`; } });
   getWeather(w).then(D => {
@@ -329,7 +416,7 @@ function renderWalk(w){
   }).catch(() => { if(detail === w) $("wx").innerHTML = `<p class="meta">Couldn't load the forecast.</p>`; });
 }
 
-fetch("walks.json").then(r => r.json()).then(j => { WALKS = j.walks; drawWalks(); render(); setPlace(place.lat, place.lon, place.name); })
+fetch("walks.json").then(r => r.json()).then(j => { WALKS = j.walks; buildPicks(); drawWalks(); drawPicks(); render(); setPlace(place.lat, place.lon, place.name); })
   .catch(() => { $("body").innerHTML = `<p class="err">Couldn't load the walks.</p>`; });
 render();
 </script>
