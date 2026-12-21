@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rivers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../ui/sheet.css">
+<style>
+:root{--good:#2e9d4a;--low:#e98a15;--bad:#d4452c}
+.row.river{grid-template-columns:14px minmax(0,1fr) auto;padding:9px 10px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;background:#8a979d}
+.r-good{background:var(--good)} .r-low{background:var(--low)} .r-stay,.r-high,.r-flood{background:var(--bad)}
+.row .lv{text-align:right;font-size:14px;font-weight:900;white-space:nowrap}
+.row .lv small{display:block;font-weight:800;font-size:11.5px;text-transform:capitalize}
+.verdict{display:flex;gap:10px;align-items:flex-start}
+.verdict .dot{width:18px;height:18px;margin-top:3px;flex:none}
+.verdict b{font:900 18px/1.2 var(--f)}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:6px}
+.scale div{border-radius:8px;padding:6px 4px;text-align:center;font-size:11.5px;font-weight:800;color:#fff;opacity:.45}
+.scale div small{display:block;font-weight:700;font-size:11px;white-space:nowrap}
+.scale div.on{opacity:1;outline:2.5px solid var(--ink);outline-offset:1px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns a{background:var(--ink);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:9px 14px;border-radius:999px}
+.btns a.alt{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.gauge-pin{display:flex;align-items:center;gap:4px;transform:translate(-9px,-9px);white-space:nowrap;font:800 11.5px/1 var(--f);color:#1d2b33;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.gauge-pin i{width:18px;height:18px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);flex:none}
+.gauge-pin i:not([class]),.gauge-pin i[class=""]{background:#8a979d}
+.gauge-pin.on i{transform:scale(1.3);border-color:var(--ink)}
+.gauge-pin span{display:none}
+.zin .gauge-pin span{display:inline}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:8px 0 2px}
+.key span{display:inline-flex;align-items:center;gap:5px}
+.key .dot{width:11px;height:11px}
+.stale{background:#fff1d6;border-left:4px solid var(--low)}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of river gauges"></div>
+
+<div class="top">
+  <h1 class="title">Rivers</h1>
+  <form class="search" id="search" role="search">
+    <input id="q" type="search" placeholder="Search a town to sort rivers by distance" aria-label="Search a town" autocomplete="off" enterkeyhint="go">
+    <button type="submit">Go</button>
+  </form>
+</div>
+
+<div class="fab">
+  <button type="button" class="sat" id="satBtn" aria-pressed="false">Satellite</button>
+  <button type="button" class="find" id="findBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>Find me</button>
+</div>
+
+<section class="sheet" id="sheet" aria-label="Rivers">
+  <button type="button" class="grab" id="grab" aria-label="Expand or shrink the panel"><span></span></button>
+  <div class="head" id="head"></div>
+  <div class="scroll" id="scroll" aria-live="polite"><div class="body" id="body"></div></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../locate-leaflet.js"></script>
+<script src="../ui/sheet.js"></script>
+<script src="gauges.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const km = (a, b, c, d) => Math.hypot(a - c, (b - d) * Math.cos(a * Math.PI / 180)) * 111;
+const CLUB = "https://www.whitehorsecanoeclub.com/levels.php";
+// The club's five bands. Pins: green for good, orange for low, red for stay home, high or flood.
+const BANDS = [
+  {id:"stay home", cls:"stay", label:"Stay home", text:"Too low to paddle"},
+  {id:"low", cls:"low", label:"Low", text:"Low but paddleable: expect scraping"},
+  {id:"good", cls:"good", label:"Good", text:"A good level for paddling"},
+  {id:"high", cls:"high", label:"High", text:"High water: experienced paddlers only"},
+  {id:"flood", cls:"flood", label:"Flood", text:"In flood: stay off the river"},
+];
+const band = r => BANDS.find(b => b.id === r?.rating);
+const RANK = {good:0, low:1, high:2, flood:3, "stay home":4};
+
+let RIVERS = [], meta = null, err = null, from = null, fromName = "", detail = null;
+
+// ---------- Map ----------
+const map = L.map("map", {zoomControl:false, minZoom:5}).setView([-37.2, 146.3], 7);
+L.control.zoom({position:"topright"}).addTo(map);
+const esri = svc => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {maxZoom:19, attribution:'Tiles &copy; Esri · Levels: <a href="https://www.whitehorsecanoeclub.com/levels.php">Whitehorse Canoe Club</a>, from BoM and Melbourne Water gauges'});
+map.createPane("shade"); map.getPane("shade").style.zIndex = 250;
+map.getPane("shade").style.mixBlendMode = "multiply"; map.getPane("shade").style.pointerEvents = "none";
+const terrain = L.layerGroup([esri("World_Topo_Map"),
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", {pane:"shade", opacity:0.45, maxZoom:16})]).addTo(map);
+const satellite = L.layerGroup([esri("World_Imagery"), esri("Reference/World_Boundaries_and_Places")]);
+$("satBtn").onclick = e => {
+  const on = !map.hasLayer(satellite);
+  if(on){ map.removeLayer(terrain); satellite.addTo(map); } else { map.removeLayer(satellite); terrain.addTo(map); }
+  e.currentTarget.textContent = on ? "Map" : "Satellite";
+  e.currentTarget.setAttribute("aria-pressed", on);
+};
+const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", fly:false, onLocate: ll => { from = [ll.lat, ll.lng]; fromName = "you"; render(); }}) : null;
+$("findBtn").onclick = () => { if(loc){ loc.stop(); loc.locate(); } };
+const zoomClass = () => map.getContainer().classList.toggle("zin", map.getZoom() >= 9);
+map.on("zoomend", zoomClass); zoomClass();
+
+const markers = new Map();
+function drawPins(){
+  RIVERS.forEach(r => {
+    const g = GAUGES[r.name]; if(!g) return;
+    const b = band(r);
+    const icon = L.divIcon({className:"", iconSize:[0,0],
+      html:`<div class="gauge-pin${detail === r.name ? " on" : ""}"><i class="${b ? "r-" + b.cls : ""}"></i><span>${esc(r.name)}</span></div>`});
+    let m = markers.get(r.name);
+    if(m) m.setIcon(icon);
+    else { m = L.marker([g.lat, g.lon], {title:r.name, keyboard:true, icon}).addTo(map); m.on("click", () => open(r.name)); markers.set(r.name, m); }
+  });
+}
+function panVisible(ll){
+  const wide = innerWidth >= 820, sheetH = Math.min([118, innerHeight * 0.46, innerHeight * 0.46][size], innerHeight * 0.5);
+  const off = wide ? L.point(-(450/2), 0) : L.point(0, sheetH/2 - 40);
+  map.panTo(map.unproject(map.project(ll).add(off)));
+}
+
+// ---------- Search ----------
+$("search").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("q").value.trim(); if(!q) return;
+  const hit = RIVERS.find(r => r.name.toLowerCase().includes(q.toLowerCase()) || GAUGES[r.name]?.gauge.toLowerCase().includes(q.toLowerCase()));
+  $("q").blur();
+  if(hit){ open(hit.name); return; }
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&viewbox=140.9,-33.9,150,-39.2&q=" + encodeURIComponent(q));
+    const j = await r.json();
+    if(!j.length){ $("q").value = ""; $("q").placeholder = "Not found: try a town or river"; return; }
+    from = [+j[0].lat, +j[0].lon]; fromName = j[0].name || q; detail = null;
+    map.flyTo(from, 8, {duration:0.7}); render();
+  } catch(err){}
+};
+
+// ---------- Panel ----------
+// When the club last updated its table, and a warning if that's more than 6 hours ago.
+function ageNote(){
+  if(!meta?.source_updated) return "";
+  const t = new Date(meta.source_updated.replace(" ", "T") + "+11:00");
+  const h = (Date.now() - t) / 36e5;
+  const txt = t.toLocaleString("en-AU", {weekday:"short", hour:"numeric", minute:"2-digit"});
+  return h > 6 ? `<div class="card stale"><p><b>These levels are from ${esc(txt)}</b>, so they may be out of date. Check the <a href="${CLUB}" target="_blank" rel="noopener">club's page</a> for the latest.</p></div>`
+    : `<p class="meta" style="margin:6px 0 2px">Levels as of ${esc(txt)}.</p>`;
+}
+
+function open(name){
+  detail = name; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render();
+  const g = GAUGES[name]; if(g) panVisible([g.lat, g.lon]);
+}
+
+function render(){
+  drawPins();
+  if(detail) return renderRiver(RIVERS.find(r => r.name === detail));
+  $("head").innerHTML = `<div class="where"><b>River levels</b><small>${from ? `Nearest to ${esc(fromName)} first` : "Best levels first"} · from Whitehorse Canoe Club</small></div>`;
+  if(err){ $("body").innerHTML = `<p class="err">Couldn't load the river levels. See the <a href="${CLUB}" target="_blank" rel="noopener">club's page</a>.</p>`; return; }
+  if(!RIVERS.length){ $("body").innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`; return; }
+  const list = RIVERS.map(r => { const g = GAUGES[r.name]; return {r, d: from && g ? km(from[0], from[1], g.lat, g.lon) : null}; });
+  list.sort((a, b) => from ? (a.d ?? 1e9) - (b.d ?? 1e9) : (RANK[a.r.rating] ?? 5) - (RANK[b.r.rating] ?? 5) || a.r.name.localeCompare(b.r.name));
+  $("body").innerHTML = ageNote() +
+    `<div class="key"><span><i class="dot r-good"></i>Good</span><span><i class="dot r-low"></i>Low</span><span><i class="dot r-flood"></i>Stay home, high or flood</span></div>` +
+    list.map(({r, d}) => { const b = band(r), g = GAUGES[r.name];
+      return `<button type="button" class="row river" data-n="${esc(r.name)}">
+        <i class="dot ${b ? "r-" + b.cls : ""}" aria-label="${b ? b.label : "No rating"}"></i>
+        <span><span class="nm">${esc(r.name)}</span><div class="sub">${g ? esc(g.area) : "Location not mapped"}${d != null ? ` · ${Math.round(d)} km` : ""}</div></span>
+        <span class="lv">${r.level != null ? r.level + " m" : "–"}<small style="color:${b ? `var(--${b.cls === "good" ? "good" : b.cls === "low" ? "low" : "bad"})` : "inherit"}">${b ? b.label : ""}</small></span>
+      </button>`; }).join("") +
+    `<p class="note">Levels and ratings are copied every 30 minutes from the <a href="${CLUB}" target="_blank" rel="noopener">Whitehorse Canoe Club</a>, which reads Bureau of Meteorology and Melbourne Water gauges. Ratings are the club's guide for paddling, not a safety assessment: check conditions and warnings before you go.</p>`;
+  $("body").querySelectorAll(".row").forEach(b => b.onclick = () => open(b.dataset.n));
+}
+
+function renderRiver(r){
+  if(!r){ detail = null; return render(); }
+  const b = band(r), g = GAUGES[r.name];
+  const dist = from && g ? ` · ${Math.round(km(from[0], from[1], g.lat, g.lon))} km from ${esc(fromName)}` : "";
+  $("head").innerHTML = `<div class="where"><b>${esc(r.name)}</b><small>${g ? esc(g.area) : ""}${dist}</small></div>`;
+  const col = c => c === "good" ? "var(--good)" : c === "low" ? "var(--low)" : "var(--bad)";
+  $("body").innerHTML = `<button type="button" class="back" id="back">&larr; All rivers</button>
+    <div class="dt">
+      <div class="card verdict"><i class="dot ${b ? "r-" + b.cls : ""}"></i><div><b>${b ? b.label : "No rating"}${r.level != null ? ` · ${r.level} m` : ""}</b><div class="meta">${b ? esc(b.text) : "The club hasn't rated this level."} · reading at ${esc(r.updated)}</div></div></div>
+      <div class="card"><h4>The club's levels for this river</h4>
+        <div class="scale">${BANDS.map((x, i) => `<div class="${b === x ? "on" : ""}" style="background:${col(x.cls)}">${x.label}<small>${esc(r.bands[i] || "")} m</small></div>`).join("")}</div>
+        <p class="meta" style="margin-top:8px">Gauge height in metres. Green is good, orange is low, red is too low, high or in flood.</p></div>
+      ${g ? `<div class="card"><h4>Gauge</h4><ul class="facts"><li>${esc(g.gauge)}</li><li>The map pin is near the gauge (its town or bridge), not a put-in.</li></ul></div>` : ""}
+      <div class="btns">
+        ${r.graph ? `<a href="${esc(r.graph)}" target="_blank" rel="noopener">7-day graph</a>` : ""}
+        <a class="alt" href="${CLUB}" target="_blank" rel="noopener">Club levels page</a>
+        ${g ? `<a class="alt" href="https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lon}" target="_blank" rel="noopener">Directions</a>` : ""}
+      </div>
+      <p class="note">Ratings are the Whitehorse Canoe Club's guide for paddling. Rivers change fast after rain: check the graph, the BoM warnings and the river itself before you get on.</p>
+    </div>`;
+  $("back").onclick = () => { detail = null; render(); };
+}
+
+render();
+fetch("levels.json?t=" + Math.floor(Date.now() / 6e5)).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
+  meta = j; RIVERS = j.rivers; render();
+  const pts = RIVERS.map(r => GAUGES[r.name]).filter(Boolean).map(g => [g.lat, g.lon]);
+  if(pts.length) map.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[innerWidth >= 820 ? 450 : 16, 120], paddingBottomRight:[16, innerWidth >= 820 ? 16 : $("sheet").offsetHeight + 10], animate:false});
+}).catch(e => { err = e; render(); });
+</script>
+</body>
+</html>

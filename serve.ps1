@@ -12,7 +12,7 @@ while ($true) {
   try {
     $ctx = $l.GetContext(); $res = $ctx.Response
     $rel = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/')
-    if ($rel -match '^(camp|snorkel|surf|wildlife)$') { $res.Redirect("/$rel/"); $res.Close(); continue }
+    if ($rel -match '^(camp|snorkel|surf|wildlife|climb|hike|rivers)$') { $res.Redirect("/$rel/"); $res.Close(); continue }
     if ($rel -eq '' -or $rel.EndsWith('/')) { $rel += 'index.html' }
     $file = [IO.Path]::GetFullPath((Join-Path $root $rel))
     if ($file.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path $file -PathType Leaf) -and $rel -notmatch '\.ps1$') {

@@ -7,7 +7,8 @@ Three trip-planning maps behind one Camping / Snorkelling / Surfing toggle.
 - **Surfing** (`surf/`): 42 surf breaks from Wye River to Cape Paterson, with moving swell and wind arrows (more appear as you zoom in), swell and wave height, a good / fair / poor rating and a longboard or shortboard call, for the next 4 days. Terrain map by default, with Aerial and 3D options.
 - **Wildlife** (`wildlife/`): a full-screen map with Find me, place search and a Satellite option. The bottom panel has four tabs: Wildlife (top 10 species within 3 to 25 km, plus birds, mammals, reptiles and frogs, sea life (fish, sharks, whales, dolphins and seals, on the coast only), trees and plants, insects and fungi), Places (Wikipedia articles with a location nearby, shown on the map), History and Geology. Tap a species for photos, how to identify it, facts and where it has been seen. Species come from iNaturalist, places and text from Wikipedia, and search from OpenStreetMap.
 - **Climbing** (`climb/`): about 24 Victorian climbing areas on a map, rated Good, Fair or Poor for climbing each of the next 4 days from the forecast (rain, heat, cold, wind, and recent rain on the rock, with a stricter rule for sandstone). Each crag has a short summary, a 4-day forecast, access notices for the Grampians and Arapiles, directions and a link to its routes on theCrag.
-- **Hiking** (`hike/`): walks mapped in OpenStreetMap, listed by distance from you or any spot you tap or search, with length filters. Each walk shows its route on the map, length, total climb and a height profile, an estimated walking time, a 4-day forecast at the start and directions. A live search also lists other named walking paths within 6 km when the OpenStreetMap servers are not busy.
+- **Hiking** (`hike/`): walks mapped in OpenStreetMap, listed by distance from you or any spot you tap or search, with length filters. Each walk shows its route on the map, length, total climb and a height profile, an estimated walking time, a 4-day forecast at the start and directions. A live search also lists other named walking paths within 6 km when the OpenStreetMap servers are not busy. A "By park" view lists popular walks for each park and region, and long-distance trails are split into sections between their campsites.
+- **Rivers** (`rivers/`): river gauge levels and paddling ratings from the [Whitehorse Canoe Club](https://www.whitehorsecanoeclub.com/levels.php). Pins are green for good, orange for low and red for stay home, high or flood. A GitHub Action (`.github/workflows/rivers.yml`) copies the levels into `rivers/levels.json` every 30 minutes with `tools/fetch_rivers.py`.
 
 Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). Opening the file directly from disk won't work, because browsers block the live data requests from `file://` pages.
 
@@ -42,7 +43,9 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `serve.ps1` | Local preview server for Windows |
 | `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |
 | `climb/index.html`, `climb/crags.js` | Climbing app and its list of crags |
-| `hike/index.html`, `hike/walks.json` | Hiking app and its walks from OpenStreetMap |
+| `hike/index.html`, `hike/walks.json`, `hike/parks.js` | Hiking app, its walks from OpenStreetMap and the popular walks by park |
+| `rivers/index.html`, `rivers/gauges.js`, `rivers/levels.json` | Rivers app, gauge locations and the latest levels |
+| `tools/fetch_rivers.py`, `.github/workflows/rivers.yml` | Copies the club river levels every 30 minutes |
 | `ui/sheet.css`, `ui/sheet.js` | Full-screen map and bottom panel shared by Climbing and Hiking |
 | `tools/build_walks.py` | Rebuilds `hike/walks.json` from an Overpass download (instructions at the top of the file) |
 | `fire-districts.geojson` | Victoria's 9 fire districts for the fire map, simplified from the Bureau of Meteorology's fire weather district boundaries (IDM00007) |

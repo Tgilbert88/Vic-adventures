@@ -1,0 +1,30 @@
+# Copies the Whitehorse Canoe Club river levels into rivers/levels.json every 30 minutes,
+# because the Rivers tab can't read the club's page directly from the browser.
+name: River levels
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rivers
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/fetch_rivers.py rivers/levels.json
+      - name: Commit if the levels changed
+        run: |
+          git config user.name "river-levels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rivers/levels.json
+          if git diff --cached --quiet -- rivers/levels.json; then echo "No change"; exit 0; fi
+          git commit -m "Update river levels"
+          git pull --rebase -q origin main
+          git push

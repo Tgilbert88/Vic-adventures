@@ -1,0 +1,272 @@
+{
+ "source": "https://www.whitehorsecanoeclub.com/levels.php",
+ "source_updated": "2026-12-21 13:00:19",
+ "rivers": [
+  {
+   "name": "Big River",
+   "updated": "21/12/2026 12:00",
+   "level": 0.5,
+   "bands": [
+    "< 0.5",
+    "0.5 - 0.9",
+    "0.9 - 1.4",
+    "1.4 - 2.1",
+    "> 2.1"
+   ],
+   "rating": "low",
+   "graph": "http://www.bom.gov.au/fwo/IDV67208/IDV67208.583151.plt.shtml"
+  },
+  {
+   "name": "Deep Creek at Bulla North",
+   "updated": "21/12/2026 12:30",
+   "level": 0.67,
+   "bands": [
+    "< 1.1",
+    "1.1 - 1.3",
+    "1.3 - 2.1",
+    "2.1 - 2.8",
+    "> 2.8"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67204/IDV67204.587024.plt.shtml"
+  },
+  {
+   "name": "Delatite at Tonga Bridge",
+   "updated": "21/12/2026 12:00",
+   "level": 0.65,
+   "bands": [
+    "< 0.9",
+    "0.9 - 1",
+    "1 - 1.4",
+    "1.4 - 3",
+    "> 3"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67208/IDV67208.588127.plt.shtml"
+  },
+  {
+   "name": "Goulburn R at Lake Eildon D/S",
+   "updated": "21/12/2026 12:00",
+   "level": 1.53,
+   "bands": [
+    "< 0.7",
+    "0.7 - 1.4",
+    "1.4 - 2.1",
+    "2.1 - 3",
+    "> 3"
+   ],
+   "rating": "good",
+   "graph": "http://www.bom.gov.au/fwo/IDV67208/IDV67208.588125.plt.shtml"
+  },
+  {
+   "name": "Indi River at Biggara",
+   "updated": "21/12/2026 12:30",
+   "level": 0.43,
+   "bands": [
+    "< 0.55",
+    "0.55 - 0.8",
+    "0.8 - 1.3",
+    "1.3 - 0.02",
+    "> 0.02"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67209/IDV67209.582015.plt.shtml"
+  },
+  {
+   "name": "Jamieson R at Gerrans Bridge",
+   "updated": "21/12/2026 12:00",
+   "level": 1.45,
+   "bands": [
+    "< 1.76",
+    "1.76 - 1.85",
+    "1.85 - 2.1",
+    "2.1 - 2.4",
+    "> 2.4"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67208/IDV67208.583014.plt.shtml"
+  },
+  {
+   "name": "King River - Cheshunt Gauge",
+   "updated": "21/12/2026 11:56",
+   "level": 0.47,
+   "bands": [
+    "< 0.6",
+    "0.6 - 0.9",
+    "0.9 - 1.8",
+    "1.8 - 0",
+    "> 0"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67209/IDV67209.082105.plt.shtml"
+  },
+  {
+   "name": "Macalister River at Licola",
+   "updated": "21/12/2026 12:33",
+   "level": 1.27,
+   "bands": [
+    "< 1.8",
+    "1.8 - 1.9",
+    "1.9 - 2.2",
+    "2.2 - 0",
+    "> 0"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67203/IDV67203.585004.plt.shtml"
+  },
+  {
+   "name": "Mitchell River at Glenaladale",
+   "updated": "21/12/2026 11:22",
+   "level": 0.81,
+   "bands": [
+    "< 0.7",
+    "0.7 - 1.2",
+    "1.2 - 2.1",
+    "2.1 - 3",
+    "> 3"
+   ],
+   "rating": "low",
+   "graph": "http://www.bom.gov.au/fwo/IDV67202/IDV67202.085270.plt.shtml"
+  },
+  {
+   "name": "Mitta Mitta at Hinnomunjie",
+   "updated": "21/12/2026 12:00",
+   "level": 0.77,
+   "bands": [
+    "< 0.7",
+    "0.7 - 0.9",
+    "0.9 - 1.8",
+    "1.8 - 0",
+    "> 0"
+   ],
+   "rating": "low",
+   "graph": "http://www.bom.gov.au/fwo/IDV67209/IDV67209.583005.plt.shtml"
+  },
+  {
+   "name": "Mitta Mitta at Tallandoon",
+   "updated": "21/12/2026 12:00",
+   "level": 1.64,
+   "bands": [
+    "< 0.8",
+    "0.8 - 1.5",
+    "1.5 - 2.5",
+    "2.5 - 4.2",
+    "> 4.2"
+   ],
+   "rating": "good",
+   "graph": "http://www.bom.gov.au/fwo/IDV67209/IDV67209.082106.plt.shtml"
+  },
+  {
+   "name": "Ovens River at Bright",
+   "updated": "21/12/2026 12:24",
+   "level": 1.29,
+   "bands": [
+    "< 1.3",
+    "1.3 - 1.8",
+    "1.8 - 2.6",
+    "2.6 - 3",
+    "> 3"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67209/IDV67209.583148.plt.shtml"
+  },
+  {
+   "name": "Rubicon River at Rubicon",
+   "updated": "21/12/2026 12:00",
+   "level": 0.49,
+   "bands": [
+    "< 0.73",
+    "0.73 - 0.8",
+    "0.8 - 0.9",
+    "0.9 - 1.1",
+    "> 1.1"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67208/IDV67208.588009.plt.shtml"
+  },
+  {
+   "name": "Seven Creeks Polly Mcquinns gauge",
+   "updated": "21/12/2026 12:00",
+   "level": 0.48,
+   "bands": [
+    "< 0.75",
+    "0.75 - 0.88",
+    "0.88 - 1.05",
+    "1.05 - 1.15",
+    "> 1.15"
+   ],
+   "rating": "stay home",
+   "graph": "http://www.bom.gov.au/fwo/IDV67208/IDV67208.082154.plt.shtml"
+  },
+  {
+   "name": "Snowy Ck at Granite Flat",
+   "updated": "21/12/2026 12:00",
+   "level": 0.94,
+   "bands": [
+    "< 0.9",
+    "0.9 - 1.2",
+    "1.2 - 1.9",
+    "1.9 - 2.5",
+    "> 2.5"
+   ],
+   "rating": "low",
+   "graph": "http://www.bom.gov.au/fwo/IDV67209/IDV67209.582018.plt.shtml"
+  },
+  {
+   "name": "Snowy River at McKillops Bridge",
+   "updated": "21/12/2026 12:00",
+   "level": 0.51,
+   "bands": [
+    "< 0.5",
+    "0.5 - 0.6",
+    "0.6 - 1.8",
+    "1.8 - 2.5",
+    "> 2.5"
+   ],
+   "rating": "low",
+   "graph": "http://www.bom.gov.au/fwo/IDV67202/IDV67202.084126.plt.shtml"
+  },
+  {
+   "name": "Thomson River at Coopers Creek",
+   "updated": "21/12/2026 12:36",
+   "level": 0.47,
+   "bands": [
+    "< 0.4",
+    "0.4 - 0.8",
+    "0.8 - 1.7",
+    "1.7 - 2.3",
+    "> 2.3"
+   ],
+   "rating": "low",
+   "graph": "http://www.bom.gov.au/fwo/IDV67203/IDV67203.585236.plt.shtml"
+  },
+  {
+   "name": "Yarra at Millgrove (near Warburton)",
+   "updated": "2026-12-21 10:00:00",
+   "level": 0.68,
+   "bands": [
+    "< 0.85",
+    "0.85 - 1",
+    "1 - 1.3",
+    "1.3 - 2",
+    "> 2"
+   ],
+   "rating": "stay home",
+   "graph": "https://www.melbournewater.com.au/water-and-environment/water-management/rainfall-and-river-levels#/reader/229212A"
+  },
+  {
+   "name": "Yarra at Warrandyte",
+   "updated": "2026-12-21 10:00:00",
+   "level": 0.49,
+   "bands": [
+    "< 0.45",
+    "0.45 - 0.65",
+    "0.65 - 1",
+    "1 - 3",
+    "> 3"
+   ],
+   "rating": "low",
+   "graph": "https://www.melbournewater.com.au/water-and-environment/water-management/rainfall-and-river-levels#/reader/229200B"
+  }
+ ]
+}

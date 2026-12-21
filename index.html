@@ -57,11 +57,12 @@
     .firebtn .ft::after { content: "Fire"; font-size: 11.5px; }
     .firebtn:has(.lvl:not([hidden])) .ft { display: none; }
     .firebtn .lvl { font-size: 9.5px; padding: 2px 4px; }
-    /* Six tabs: short names (Camp, Snorkel, Surf ...) so they all fit across the screen. */
-    .toggle button { font-size: 11px; padding: 6px 1px; }
+    /* Seven tabs: short names (Camp, Snorkel, Surf ...) so they all fit across the screen. */
+    .toggle button { font-size: 10.5px; padding: 6px 0; }
     .toggle button span { font-size: 0; white-space: nowrap; }
-    .toggle button span::after { content: attr(data-s); font-size: 11px; }
-    .firebtn { min-width: 46px; padding: 6px 6px; }
+    .toggle button span::after { content: attr(data-s); font-size: 10.5px; letter-spacing: -.01em; }
+    .toggle svg { width: 18px; height: 18px; }
+    .firebtn { min-width: 42px; padding: 6px 4px; }
   }
 
   /* Fire danger button and panel (shared by all tabs) */
@@ -138,6 +139,8 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l6-11 4 5 3-4 5 10z"/><path d="M14 3v6"/><path d="M14 3l4 1.5-4 1.5"/></svg><span data-s="Climb">Climbing</span></button>
     <button type="button" data-app="hike" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M11 21l2-7 3 3v4"/><path d="M13 14l-1-5-3 2-2 4"/><path d="M12 9l3 2 3-1"/><path d="M18 10v11"/></svg><span data-s="Hike">Hiking</span></button>
+    <button type="button" data-app="rivers" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 13c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></svg><span data-s="River">Rivers</span></button>
   </div>
   <button type="button" class="firebtn" id="fireBtn" aria-haspopup="dialog" aria-controls="fire">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-1 1-3 0-9z"/></svg><span class="ft">Fire danger</span><span class="lvl" id="fireLvl" hidden></span></button>
@@ -150,6 +153,7 @@
   <iframe id="f-wildlife" title="Vic Wildlife and Places" allow="geolocation" data-src="wildlife/" hidden></iframe>
   <iframe id="f-climb" title="Vic Climbing" allow="geolocation" data-src="climb/" hidden></iframe>
   <iframe id="f-hike" title="Vic Hiking" allow="geolocation" data-src="hike/" hidden></iframe>
+  <iframe id="f-rivers" title="Vic Rivers" allow="geolocation" data-src="rivers/" hidden></iframe>
   <div class="fire" id="fire" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="fireTitle">
       <div class="top">
@@ -174,7 +178,7 @@
 </main>
 <script>
 // Both apps stay loaded once opened, so switching back keeps your place in each.
-const APPS = ['camp', 'snorkel', 'surf', 'wildlife', 'climb', 'hike'];
+const APPS = ['camp', 'snorkel', 'surf', 'wildlife', 'climb', 'hike', 'rivers'];
 function show(app) {
   if (!APPS.includes(app)) app = 'camp';
   APPS.forEach(a => {
@@ -185,7 +189,7 @@ function show(app) {
     document.querySelector(`.toggle [data-app="${a}"]`).setAttribute('aria-pressed', on);
   });
   document.getElementById('openTab').href = `${app}/`;
-  document.title = 'Vic Outdoors · ' + {camp: 'Camping', snorkel: 'Snorkelling', surf: 'Surfing', wildlife: 'Wildlife', climb: 'Climbing', hike: 'Hiking'}[app];
+  document.title = 'Vic Outdoors · ' + {camp: 'Camping', snorkel: 'Snorkelling', surf: 'Surfing', wildlife: 'Wildlife', climb: 'Climbing', hike: 'Hiking', rivers: 'Rivers'}[app];
   if (location.hash !== '#' + app) history.replaceState(null, '', '#' + app);
   try { localStorage.setItem('vo-app', app); } catch (e) {}
   current = app;
@@ -228,6 +232,7 @@ const NEARBY = {
   wildlife: ['Mallee', 'Wimmera', 'Northern Country', 'North Central', 'North East', 'South West', 'Central', 'West and South Gippsland', 'East Gippsland'],
   climb: ['Wimmera', 'North Central', 'Northern Country', 'North East', 'Central', 'West and South Gippsland', 'East Gippsland'],
   hike: ['Mallee', 'Wimmera', 'Northern Country', 'North Central', 'North East', 'South West', 'Central', 'West and South Gippsland', 'East Gippsland'],
+  rivers: ['Northern Country', 'North East', 'Central', 'West and South Gippsland', 'East Gippsland'],
 };
 const LEVELS = ['NONE', 'MODERATE', 'HIGH', 'EXTREME', 'CATASTROPHIC'];
 const lvl = r => { r = String(r || '').toUpperCase(); return LEVELS.includes(r) ? r : 'NONE'; };
@@ -281,7 +286,7 @@ function renderFire() {
     ? `<div class="tfb">Total Fire Ban: ${bans.join(', ')}. No campfires or other fires in the open.</div>` : '';
   const near = NEARBY[current];
   const order = [...DISTRICTS].sort((a, b) => (near.includes(a.name) ? 0 : 1) - (near.includes(b.name) ? 0 : 1));
-  const tabName = { camp: 'camping', snorkel: 'snorkelling', surf: 'surfing', wildlife: 'wildlife', climb: 'climbing', hike: 'hiking' }[current];
+  const tabName = { camp: 'camping', snorkel: 'snorkelling', surf: 'surfing', wildlife: 'wildlife', climb: 'climbing', hike: 'hiking', rivers: 'river' }[current];
   const row = x => {
     const r = lvl(d.ratings[x.name]), ban = d.totalFireBan && d.totalFireBan[x.name];
     return `<div class="dist${near.includes(x.name) ? ' here' : ''}"><b>${x.name}</b><span class="badge fdr-${r}">${label(r)}${ban ? '<span class="ban">TOTAL FIRE BAN</span>' : ''}</span><span class="where">${x.where}</span></div>`;
