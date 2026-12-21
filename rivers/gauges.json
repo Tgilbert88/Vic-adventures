@@ -1,0 +1,328 @@
+{
+ "note": "River gauges and the Whitehorse Canoe Club's paddling levels (metres): bands = [low from, good from, high from, flood from]. Below the first is 'stay home'. null means the club gives no level.",
+ "gauges": [
+  {
+   "id": "goulburn-river-at-dohertys",
+   "name": "Big River",
+   "gauge": "Goulburn River at Dohertys",
+   "lat": -37.329,
+   "lon": 146.137,
+   "area": "Upper Goulburn",
+   "source": {
+    "bom": "IDV67208.583151"
+   },
+   "bands": [
+    0.5,
+    0.9,
+    1.4,
+    2.1
+   ]
+  },
+  {
+   "id": "deep-creek-at-bulla",
+   "name": "Deep Creek at Bulla North",
+   "gauge": "Deep Creek at Bulla",
+   "lat": -37.6355,
+   "lon": 144.801,
+   "area": "Melbourne's north-west",
+   "source": {
+    "bom": "IDV67204.587024"
+   },
+   "bands": [
+    1.1,
+    1.3,
+    2.1,
+    2.8
+   ]
+  },
+  {
+   "id": "delatite-river-at-tonga-bridge",
+   "name": "Delatite at Tonga Bridge",
+   "gauge": "Delatite River at Tonga Bridge",
+   "lat": -37.155,
+   "lon": 146.13,
+   "area": "Near Mansfield",
+   "source": {
+    "bom": "IDV67208.588127"
+   },
+   "bands": [
+    0.9,
+    1.0,
+    1.4,
+    3.0
+   ]
+  },
+  {
+   "id": "goulburn-river-at-lake-eildon-below-the-dam",
+   "name": "Goulburn R at Lake Eildon D/S",
+   "gauge": "Goulburn River at Lake Eildon (below the dam)",
+   "lat": -37.228,
+   "lon": 145.912,
+   "area": "Eildon",
+   "source": {
+    "bom": "IDV67208.588125"
+   },
+   "bands": [
+    0.7,
+    1.4,
+    2.1,
+    3.0
+   ]
+  },
+  {
+   "id": "murray-river-at-biggara",
+   "name": "Indi River at Biggara",
+   "gauge": "Murray River at Biggara",
+   "lat": -36.342,
+   "lon": 148.012,
+   "area": "Upper Murray",
+   "source": {
+    "bom": "IDV67209.582015"
+   },
+   "bands": [
+    0.55,
+    0.8,
+    1.3,
+    null
+   ]
+  },
+  {
+   "id": "jamieson-river-at-gerrang-bridge",
+   "name": "Jamieson R at Gerrans Bridge",
+   "gauge": "Jamieson River at Gerrang Bridge",
+   "lat": -37.393,
+   "lon": 146.178,
+   "area": "Near Jamieson",
+   "source": {
+    "bom": "IDV67208.583014"
+   },
+   "bands": [
+    1.76,
+    1.85,
+    2.1,
+    2.4
+   ]
+  },
+  {
+   "id": "king-river-at-cheshunt",
+   "name": "King River - Cheshunt Gauge",
+   "gauge": "King River at Cheshunt",
+   "lat": -36.799,
+   "lon": 146.431,
+   "area": "King Valley",
+   "source": {
+    "bom": "IDV67209.082105"
+   },
+   "bands": [
+    0.6,
+    0.9,
+    1.8,
+    null
+   ]
+  },
+  {
+   "id": "macalister-river-at-licola",
+   "name": "Macalister River at Licola",
+   "gauge": "Macalister River at Licola",
+   "lat": -37.628,
+   "lon": 146.624,
+   "area": "Gippsland high country",
+   "source": {
+    "bom": "IDV67203.585004"
+   },
+   "bands": [
+    1.8,
+    1.9,
+    2.2,
+    null
+   ]
+  },
+  {
+   "id": "mitchell-river-at-glenaladale",
+   "name": "Mitchell River at Glenaladale",
+   "gauge": "Mitchell River at Glenaladale",
+   "lat": -37.765,
+   "lon": 147.375,
+   "area": "East Gippsland",
+   "source": {
+    "bom": "IDV67202.085270"
+   },
+   "bands": [
+    0.7,
+    1.2,
+    2.1,
+    3.0
+   ]
+  },
+  {
+   "id": "mitta-mitta-river-at-hinnomunjie",
+   "name": "Mitta Mitta at Hinnomunjie",
+   "gauge": "Mitta Mitta River at Hinnomunjie",
+   "lat": -36.95,
+   "lon": 147.61,
+   "area": "Near Omeo",
+   "source": {
+    "bom": "IDV67209.583005"
+   },
+   "bands": [
+    0.7,
+    0.9,
+    1.8,
+    null
+   ]
+  },
+  {
+   "id": "mitta-mitta-river-at-tallandoon",
+   "name": "Mitta Mitta at Tallandoon",
+   "gauge": "Mitta Mitta River at Tallandoon",
+   "lat": -36.412,
+   "lon": 147.232,
+   "area": "Below Dartmouth Dam",
+   "source": {
+    "bom": "IDV67209.082106"
+   },
+   "bands": [
+    0.8,
+    1.5,
+    2.5,
+    4.2
+   ]
+  },
+  {
+   "id": "ovens-river-at-bright",
+   "name": "Ovens River at Bright",
+   "gauge": "Ovens River at Bright",
+   "lat": -36.7285,
+   "lon": 146.961,
+   "area": "Bright",
+   "source": {
+    "bom": "IDV67209.583148"
+   },
+   "bands": [
+    1.3,
+    1.8,
+    2.6,
+    3.0
+   ]
+  },
+  {
+   "id": "rubicon-river-at-rubicon",
+   "name": "Rubicon River at Rubicon",
+   "gauge": "Rubicon River at Rubicon",
+   "lat": -37.294,
+   "lon": 145.819,
+   "area": "Near Thornton",
+   "source": {
+    "bom": "IDV67208.588009"
+   },
+   "bands": [
+    0.73,
+    0.8,
+    0.9,
+    1.1
+   ]
+  },
+  {
+   "id": "seven-creeks-at-polly-mcquinns-weir",
+   "name": "Seven Creeks Polly Mcquinns gauge",
+   "gauge": "Seven Creeks at Polly McQuinns Weir",
+   "lat": -36.907,
+   "lon": 145.733,
+   "area": "Strathbogie Ranges",
+   "source": {
+    "bom": "IDV67208.082154"
+   },
+   "bands": [
+    0.75,
+    0.88,
+    1.05,
+    1.15
+   ]
+  },
+  {
+   "id": "snowy-creek-at-granite-flat",
+   "name": "Snowy Ck at Granite Flat",
+   "gauge": "Snowy Creek at Granite Flat",
+   "lat": -36.57,
+   "lon": 147.41,
+   "area": "Near Mitta Mitta",
+   "source": {
+    "bom": "IDV67209.582018"
+   },
+   "bands": [
+    0.9,
+    1.2,
+    1.9,
+    2.5
+   ]
+  },
+  {
+   "id": "snowy-river-at-mckillops-bridge",
+   "name": "Snowy River at McKillops Bridge",
+   "gauge": "Snowy River at McKillops Bridge",
+   "lat": -37.0842,
+   "lon": 148.4133,
+   "area": "Snowy River National Park",
+   "source": {
+    "bom": "IDV67202.084126"
+   },
+   "bands": [
+    0.5,
+    0.6,
+    1.8,
+    2.5
+   ]
+  },
+  {
+   "id": "thomson-river-at-coopers-creek",
+   "name": "Thomson River at Coopers Creek",
+   "gauge": "Thomson River at Coopers Creek",
+   "lat": -37.9875,
+   "lon": 146.4237,
+   "area": "Near Walhalla",
+   "source": {
+    "bom": "IDV67203.585236"
+   },
+   "bands": [
+    0.4,
+    0.8,
+    1.7,
+    2.3
+   ]
+  },
+  {
+   "id": "yarra-river-at-millgrove",
+   "name": "Yarra at Millgrove (near Warburton)",
+   "gauge": "Yarra River at Millgrove",
+   "lat": -37.7515,
+   "lon": 145.6612,
+   "area": "Upper Yarra",
+   "source": {
+    "mw": "229212A"
+   },
+   "bands": [
+    0.85,
+    1.0,
+    1.3,
+    2.0
+   ]
+  },
+  {
+   "id": "yarra-river-at-warrandyte",
+   "name": "Yarra at Warrandyte",
+   "gauge": "Yarra River at Warrandyte",
+   "lat": -37.7432,
+   "lon": 145.216,
+   "area": "Melbourne",
+   "source": {
+    "mw": "229200B"
+   },
+   "bands": [
+    0.45,
+    0.65,
+    1.0,
+    3.0
+   ]
+  }
+ ]
+}

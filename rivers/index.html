@@ -40,6 +40,7 @@ a.map small{display:block;color:var(--muted);font-size:12.5px;font-weight:700}
 .key{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:8px 0 2px}
 .key span{display:inline-flex;align-items:center;gap:5px}
 .key .dot{width:11px;height:11px}
+.row .lv .tr{font-size:10px;margin-left:3px;color:var(--muted)}
 .stale{background:#fff1d6;border-left:4px solid var(--low)}
 </style>
 </head>
@@ -69,7 +70,7 @@ a.map small{display:block;color:var(--muted);font-size:12.5px;font-weight:700}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../locate-leaflet.js"></script>
 <script src="../ui/sheet.js"></script>
-<script src="gauges.js"></script>
+<script src="maps.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -87,12 +88,13 @@ const BANDS = [
 const band = r => BANDS.find(b => b.id === r?.rating);
 const RANK = {good:0, low:1, high:2, flood:3, "stay home":4};
 
+const GAUGES = {};
 let RIVERS = [], meta = null, err = null, from = null, fromName = "", detail = null;
 
 // ---------- Map ----------
 const map = L.map("map", {zoomControl:false, minZoom:5}).setView([-37.2, 146.3], 7);
 L.control.zoom({position:"topright"}).addTo(map);
-const esri = svc => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {maxZoom:19, attribution:'Tiles &copy; Esri · Levels: <a href="https://www.whitehorsecanoeclub.com/levels.php">Whitehorse Canoe Club</a>, from BoM and Melbourne Water gauges'});
+const esri = svc => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {maxZoom:19, attribution:'Tiles &copy; Esri · Levels: <a href="http://www.bom.gov.au/vic/flood/">BoM</a>, <a href="https://www.melbournewater.com.au/">Melbourne Water</a> · Paddling levels: <a href="https://www.whitehorsecanoeclub.com/levels.php">Whitehorse Canoe Club</a>'});
 map.createPane("shade"); map.getPane("shade").style.zIndex = 250;
 map.getPane("shade").style.mixBlendMode = "multiply"; map.getPane("shade").style.pointerEvents = "none";
 const terrain = L.layerGroup([esri("World_Topo_Map"),
@@ -143,15 +145,33 @@ $("search").onsubmit = async e => {
   } catch(err){}
 };
 
+// ---------- Rating ----------
+// Rate a level against the club's paddling bands for that gauge: [low from, good from, high from, flood from].
+function rate(level, t){
+  if(level == null || !t) return null;
+  if(level < t[0]) return "stay home";
+  if(level < t[1]) return "low";
+  if(level < t[2]) return "good";
+  if(t[3] == null || level < t[3]) return "high";
+  return "flood";
+}
+// Band ranges as text, for the scale on a river's page.
+const ranges = t => [`< ${t[0]}`, `${t[0]} – ${t[1]}`, `${t[1]} – ${t[2]}`, t[3] != null ? `${t[2]} – ${t[3]}` : `> ${t[2]}`, t[3] != null ? `> ${t[3]}` : "not set"];
+// Rising or falling: the latest reading against the one about 3 hours earlier.
+function trend(h){
+  if(!h || h.length < 4) return null;
+  const now = h[h.length - 1][1], before = h[h.length - 4][1], d = now - before;
+  return Math.abs(d) < 0.02 ? {t:"steady", txt:"Steady"} : d > 0 ? {t:"up", txt:`Rising (+${d.toFixed(2)} m in 3 h)`} : {t:"down", txt:`Falling (${d.toFixed(2)} m in 3 h)`};
+}
+const when = s => new Date(s).toLocaleString("en-AU", {weekday:"short", hour:"numeric", minute:"2-digit"});
+const hoursOld = s => (Date.now() - new Date(s)) / 36e5;   // reading times are Melbourne local time
+
 // ---------- Panel ----------
-// When the club last updated its table, and a warning if that's more than 6 hours ago.
 function ageNote(){
-  if(!meta?.source_updated) return "";
-  const t = new Date(meta.source_updated.replace(" ", "T") + "+11:00");
-  const h = (Date.now() - t) / 36e5;
-  const txt = t.toLocaleString("en-AU", {weekday:"short", hour:"numeric", minute:"2-digit"});
-  return h > 6 ? `<div class="card stale"><p><b>These levels are from ${esc(txt)}</b>, so they may be out of date. Check the <a href="${CLUB}" target="_blank" rel="noopener">club's page</a> for the latest.</p></div>`
-    : `<p class="meta" style="margin:6px 0 2px">Levels as of ${esc(txt)}.</p>`;
+  if(!meta?.fetched) return "";
+  const h = (Date.now() - new Date(meta.fetched)) / 36e5;
+  return h > 3 ? `<div class="card stale"><p><b>Levels were last checked ${esc(when(meta.fetched))}</b>, so they may be out of date. Open a river's graph for the latest reading.</p></div>`
+    : `<p class="meta" style="margin:6px 0 2px">Gauges checked ${esc(when(meta.fetched))}.</p>`;
 }
 
 // The club's river maps for a gauge, as links to the PDFs on the club's site.
@@ -161,6 +181,31 @@ const mapLink = m => `<a class="map" href="${MAP_BASE + m.file}" target="_blank"
   <span><b>${esc(m.river)}: ${esc(m.section)}${m.geo ? '<span class="tag">GPS</span>' : ""}</b><small>${m.note ? esc(m.note) : "Whitehorse Canoe Club river map"}</small></span></a>`;
 const mapTerms = `<p class="meta" style="margin-top:8px">By opening a map you agree to the club's <a href="${TERMS}" target="_blank" rel="noopener">terms and disclaimer</a>: the maps are a guide only, rivers change after floods, and they're no substitute for experience. Maps marked GPS are georeferenced, so they show your position offline in apps such as Avenza Maps.</p>`;
 
+// 7-day chart of the level, over the coloured bands.
+function chart(r){
+  const h = r.history; if(!h || h.length < 2) return "";
+  const W = 340, H = 130, L0 = 30, B = 16, t = r.t;
+  const vals = h.map(p => p[1]), lo0 = Math.min(...vals, t[0]) - 0.1, hi0 = Math.max(...vals, t[1] + 0.1) + 0.1;
+  const lo = Math.max(0, lo0), hi = hi0;
+  const t0 = new Date(h[0][0]), t1 = new Date(h[h.length - 1][0]), span = Math.max(1, t1 - t0);
+  const x = s => L0 + (new Date(s) - t0) / span * (W - L0 - 4), y = v => 4 + (hi - Math.min(hi, Math.max(lo, v))) / (hi - lo) * (H - B - 4);
+  const edges = [lo, ...t.filter(v => v != null), hi].filter(v => v >= lo && v <= hi).sort((a, b) => a - b);
+  const cols = ["#d4452c", "#e98a15", "#2e9d4a", "#d4452c", "#d4452c"];
+  let bands = "";
+  for(let i = 0; i < edges.length - 1; i++){
+    const mid = (edges[i] + edges[i+1]) / 2, k = ["stay home","low","good","high","flood"].indexOf(rate(mid, t));
+    bands += `<rect x="${L0}" y="${y(edges[i+1]).toFixed(1)}" width="${W - L0 - 4}" height="${(y(edges[i]) - y(edges[i+1])).toFixed(1)}" fill="${cols[k]}" opacity=".16"/>`;
+  }
+  const path = h.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const ticks = [lo, hi].concat(t.filter(v => v != null && v > lo && v < hi));
+  const days = []; for(let d = new Date(t0); d <= t1; d.setDate(d.getDate() + 1)){ const m = new Date(d); m.setHours(0,0,0,0); if(m > t0) days.push(m); }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="River level over the past 7 days">${bands}
+    ${ticks.map(v => `<text x="${L0 - 4}" y="${(y(v) + 3.5).toFixed(1)}" font-size="9.5" fill="#5f6d75" text-anchor="end" font-weight="700">${v.toFixed(2)}</text>`).join("")}
+    ${days.map(d => `<line x1="${x(d)}" x2="${x(d)}" y1="4" y2="${H - B}" stroke="#d9d4c7" stroke-width="1"/><text x="${x(d) + 2}" y="${H - 4}" font-size="9.5" fill="#5f6d75" font-weight="700">${d.toLocaleDateString("en-AU", {weekday:"short"})}</text>`).join("")}
+    <path d="${path}" fill="none" stroke="#0d4a63" stroke-width="2.2"/>
+    <circle cx="${x(h[h.length-1][0])}" cy="${y(h[h.length-1][1])}" r="3.5" fill="#0d4a63"/></svg>`;
+}
+
 function open(name){
   detail = name; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render();
   const g = GAUGES[name]; if(g) panVisible([g.lat, g.lon]);
@@ -169,53 +214,65 @@ function open(name){
 function render(){
   drawPins();
   if(detail) return renderRiver(RIVERS.find(r => r.name === detail));
-  $("head").innerHTML = `<div class="where"><b>River levels</b><small>${from ? `Nearest to ${esc(fromName)} first` : "Best levels first"} · from Whitehorse Canoe Club</small></div>`;
-  if(err){ $("body").innerHTML = `<p class="err">Couldn't load the river levels. See the <a href="${CLUB}" target="_blank" rel="noopener">club's page</a>.</p>`; return; }
+  $("head").innerHTML = `<div class="where"><b>River levels</b><small>${from ? `Nearest to ${esc(fromName)} first` : "Best levels first"} · live gauges</small></div>`;
+  if(err){ $("body").innerHTML = `<p class="err">Couldn't load the river levels. See the <a href="${CLUB}" target="_blank" rel="noopener">Whitehorse Canoe Club's levels page</a>.</p>`; return; }
   if(!RIVERS.length){ $("body").innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`; return; }
   const list = RIVERS.map(r => { const g = GAUGES[r.name]; return {r, d: from && g ? km(from[0], from[1], g.lat, g.lon) : null}; });
   list.sort((a, b) => from ? (a.d ?? 1e9) - (b.d ?? 1e9) : (RANK[a.r.rating] ?? 5) - (RANK[b.r.rating] ?? 5) || a.r.name.localeCompare(b.r.name));
   $("body").innerHTML = ageNote() +
     `<div class="key"><span><i class="dot r-good"></i>Good</span><span><i class="dot r-low"></i>Low</span><span><i class="dot r-flood"></i>Stay home, high or flood</span></div>` +
-    list.map(({r, d}) => { const b = band(r), g = GAUGES[r.name];
+    list.map(({r, d}) => { const b = band(r), g = GAUGES[r.name], tr = trend(r.history), n = mapsFor(r.name).length;
       return `<button type="button" class="row river" data-n="${esc(r.name)}">
         <i class="dot ${b ? "r-" + b.cls : ""}" aria-label="${b ? b.label : "No rating"}"></i>
-        <span><span class="nm">${esc(r.name)}</span><div class="sub">${g ? esc(g.area) : "Location not mapped"}${d != null ? ` · ${Math.round(d)} km` : ""}${mapsFor(r.name).length ? ` · ${mapsFor(r.name).length} river map${mapsFor(r.name).length > 1 ? "s" : ""}` : ""}</div></span>
-        <span class="lv">${r.level != null ? r.level + " m" : "–"}<small style="color:${b ? `var(--${b.cls === "good" ? "good" : b.cls === "low" ? "low" : "bad"})` : "inherit"}">${b ? b.label : ""}</small></span>
+        <span><span class="nm">${esc(r.name)}</span><div class="sub">${g ? esc(g.area) : "Location not mapped"}${d != null ? ` · ${Math.round(d)} km` : ""}${n ? ` · ${n} river map${n > 1 ? "s" : ""}` : ""}${r.time && hoursOld(r.time) > 6 ? " · old reading" : ""}</div></span>
+        <span class="lv">${r.level != null ? r.level + " m" : "–"}${tr && tr.t !== "steady" ? `<span class="tr" aria-label="${tr.txt}">${tr.t === "up" ? "▲" : "▼"}</span>` : ""}<small style="color:${b ? `var(--${b.cls === "good" ? "good" : b.cls === "low" ? "low" : "bad"})` : "inherit"}">${b ? b.label : "No reading"}</small></span>
       </button>`; }).join("") +
     `<h3>Other river maps</h3><p class="meta" style="margin:-4px 0 6px">Club maps for rivers without a gauge here.</p><div class="card">${RIVER_MAPS.filter(m => !m.gauges.length).map(mapLink).join("")}${mapTerms}</div>` +
-    `<p class="note">Levels and ratings are copied every 30 minutes from the <a href="${CLUB}" target="_blank" rel="noopener">Whitehorse Canoe Club</a>, which reads Bureau of Meteorology and Melbourne Water gauges. Ratings are the club's guide for paddling, not a safety assessment: check conditions and warnings before you go.</p>`;
+    `<p class="note">Levels come straight from the Bureau of Meteorology and Melbourne Water gauges, checked every 30 minutes. Each is rated against the paddling levels the <a href="${CLUB}" target="_blank" rel="noopener">Whitehorse Canoe Club</a> uses for that river. Ratings are a paddling guide, not a safety assessment: check conditions and warnings before you go.</p>`;
   $("body").querySelectorAll(".row").forEach(b => b.onclick = () => open(b.dataset.n));
 }
 
 function renderRiver(r){
   if(!r){ detail = null; return render(); }
-  const b = band(r), g = GAUGES[r.name];
+  const b = band(r), g = GAUGES[r.name], tr = trend(r.history);
   const dist = from && g ? ` · ${Math.round(km(from[0], from[1], g.lat, g.lon))} km from ${esc(fromName)}` : "";
   $("head").innerHTML = `<div class="where"><b>${esc(r.name)}</b><small>${g ? esc(g.area) : ""}${dist}</small></div>`;
   const col = c => c === "good" ? "var(--good)" : c === "low" ? "var(--low)" : "var(--bad)";
+  const rg = ranges(r.t);
   $("body").innerHTML = `<button type="button" class="back" id="back">&larr; All rivers</button>
     <div class="dt">
-      <div class="card verdict"><i class="dot ${b ? "r-" + b.cls : ""}"></i><div><b>${b ? b.label : "No rating"}${r.level != null ? ` · ${r.level} m` : ""}</b><div class="meta">${b ? esc(b.text) : "The club hasn't rated this level."} · reading at ${esc(r.updated)}</div></div></div>
-      <div class="card"><h4>The club's levels for this river</h4>
-        <div class="scale">${BANDS.map((x, i) => `<div class="${b === x ? "on" : ""}" style="background:${col(x.cls)}">${x.label}<small>${esc(r.bands[i] || "")} m</small></div>`).join("")}</div>
-        <p class="meta" style="margin-top:8px">Gauge height in metres. Green is good, orange is low, red is too low, high or in flood.</p></div>
+      <div class="card verdict"><i class="dot ${b ? "r-" + b.cls : ""}"></i><div><b>${b ? b.label : "No reading"}${r.level != null ? ` · ${r.level} m` : ""}</b><div class="meta">${b ? esc(b.text) : "The gauge hasn't reported recently."}${tr ? " · " + esc(tr.txt) : ""}${r.time ? ` · reading ${esc(when(r.time))}` : ""}</div></div></div>
+      ${r.time && hoursOld(r.time) > 6 ? `<div class="card stale"><p>This reading is more than 6 hours old. The gauge may be offline: check the graph before you go.</p></div>` : ""}
+      ${r.history ? `<div class="card profile"><h4>Past 7 days</h4>${chart(r)}<p class="meta">Gauge height in metres, shaded by rating.</p></div>` : ""}
+      <div class="card"><h4>Paddling levels for this river</h4>
+        <div class="scale">${BANDS.map((x, i) => `<div class="${b === x ? "on" : ""}" style="background:${col(x.cls)}">${x.label}<small>${esc(rg[i])}${rg[i] === "not set" ? "" : " m"}</small></div>`).join("")}</div>
+        <ul class="facts" style="margin-top:8px">${BANDS.map(x => `<li><b>${x.label}:</b> ${esc(x.text)}</li>`).join("")}</ul>
+        <p class="meta" style="margin-top:6px">Levels set by the Whitehorse Canoe Club for this gauge.${r.t[3] == null ? " The club gives no flood level here, so anything above good is rated high." : ""}</p></div>
       ${mapsFor(r.name).length ? `<div class="card"><h4>River maps</h4>${mapsFor(r.name).map(mapLink).join("")}${mapTerms}</div>` : `<div class="card"><h4>River maps</h4><p class="meta">The club has no map for this river yet. <a href="${TERMS}" target="_blank" rel="noopener">See all club maps</a>.</p></div>`}
-      ${g ? `<div class="card"><h4>Gauge</h4><ul class="facts"><li>${esc(g.gauge)}</li><li>The map pin is near the gauge (its town or bridge), not a put-in.</li></ul></div>` : ""}
+      ${g ? `<div class="card"><h4>Gauge</h4><ul class="facts"><li>${esc(g.gauge)} (${g.source.bom ? "Bureau of Meteorology" : "Melbourne Water"})</li><li>The map pin is near the gauge (its town or bridge), not a put-in.</li></ul></div>` : ""}
       <div class="btns">
-        ${r.graph ? `<a href="${esc(r.graph)}" target="_blank" rel="noopener">7-day graph</a>` : ""}
+        ${r.graph ? `<a href="${esc(r.graph)}" target="_blank" rel="noopener">Gauge page</a>` : ""}
         <a class="alt" href="${CLUB}" target="_blank" rel="noopener">Club levels page</a>
         ${g ? `<a class="alt" href="https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lon}" target="_blank" rel="noopener">Directions</a>` : ""}
       </div>
-      <p class="note">Ratings are the Whitehorse Canoe Club's guide for paddling. Rivers change fast after rain: check the graph, the BoM warnings and the river itself before you get on.</p>
+      <p class="note">Rivers change fast after rain: check the gauge, the BoM warnings and the river itself before you get on.</p>
     </div>`;
   $("back").onclick = () => { detail = null; render(); };
 }
 
 render();
-fetch("levels.json?t=" + Math.floor(Date.now() / 6e5)).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
-  meta = j; RIVERS = j.rivers; render();
-  const pts = RIVERS.map(r => GAUGES[r.name]).filter(Boolean).map(g => [g.lat, g.lon]);
-  if(pts.length) map.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[innerWidth >= 820 ? 450 : 16, 120], paddingBottomRight:[16, innerWidth >= 820 ? 16 : $("sheet").offsetHeight + 10], animate:false});
+const bust = "?t=" + Math.floor(Date.now() / 6e5);
+Promise.all([fetch("gauges.json" + bust), fetch("levels.json" + bust)].map(p => p.then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }))).then(([G, j]) => {
+  meta = j;
+  G.gauges.forEach(g => { GAUGES[g.name] = g; });
+  RIVERS = G.gauges.map(g => {
+    const x = j.readings[g.id] || {};
+    return {name:g.name, t:g.bands, level:x.level ?? null, time:x.time, history:x.history, graph:x.graph,
+      rating: x.time && hoursOld(x.time) > 24 ? null : rate(x.level, g.bands)};
+  });
+  render();
+  const pts = G.gauges.map(g => [g.lat, g.lon]);
+  map.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[innerWidth >= 820 ? 450 : 16, 120], paddingBottomRight:[16, innerWidth >= 820 ? 16 : $("sheet").offsetHeight + 10], animate:false});
 }).catch(e => { err = e; render(); });
 </script>
 </body>

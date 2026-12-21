@@ -1,5 +1,5 @@
-# Copies the Whitehorse Canoe Club river levels into rivers/levels.json every 30 minutes,
-# because the Rivers tab can't read the club's page directly from the browser.
+# Reads the river gauges (BoM and Melbourne Water) into rivers/levels.json every 30 minutes,
+# because the Rivers tab can't read those sources directly from the browser.
 name: River levels
 on:
   schedule:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python tools/fetch_rivers.py rivers/levels.json
+      - run: python tools/fetch_rivers.py rivers/gauges.json rivers/levels.json
       - name: Commit if the levels changed
         run: |
           git config user.name "river-levels-bot"
