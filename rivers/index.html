@@ -25,6 +25,12 @@
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btns a{background:var(--ink);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:9px 14px;border-radius:999px}
 .btns a.alt{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+a.map{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;text-decoration:none;color:inherit;padding:9px 0;border-top:1px solid var(--line)}
+a.map:first-of-type{border-top:0}
+a.map .ic{width:30px;height:36px;border-radius:5px;background:#0d4a63;color:#fff;font:900 9px/36px var(--f);text-align:center}
+a.map b{display:block;font-size:14.5px}
+a.map small{display:block;color:var(--muted);font-size:12.5px;font-weight:700}
+.tag{display:inline-block;background:#e3f1ec;color:#1f7a4d;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;margin-left:4px}
 .gauge-pin{display:flex;align-items:center;gap:4px;transform:translate(-9px,-9px);white-space:nowrap;font:800 11.5px/1 var(--f);color:#1d2b33;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .gauge-pin i{width:18px;height:18px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);flex:none}
 .gauge-pin i:not([class]),.gauge-pin i[class=""]{background:#8a979d}
@@ -148,6 +154,13 @@ function ageNote(){
     : `<p class="meta" style="margin:6px 0 2px">Levels as of ${esc(txt)}.</p>`;
 }
 
+// The club's river maps for a gauge, as links to the PDFs on the club's site.
+const TERMS = "https://www.whitehorsecanoeclub.com/charts.php";
+const mapsFor = name => RIVER_MAPS.filter(m => m.gauges.includes(name));
+const mapLink = m => `<a class="map" href="${MAP_BASE + m.file}" target="_blank" rel="noopener"><span class="ic">PDF</span>
+  <span><b>${esc(m.river)}: ${esc(m.section)}${m.geo ? '<span class="tag">GPS</span>' : ""}</b><small>${m.note ? esc(m.note) : "Whitehorse Canoe Club river map"}</small></span></a>`;
+const mapTerms = `<p class="meta" style="margin-top:8px">By opening a map you agree to the club's <a href="${TERMS}" target="_blank" rel="noopener">terms and disclaimer</a>: the maps are a guide only, rivers change after floods, and they're no substitute for experience. Maps marked GPS are georeferenced, so they show your position offline in apps such as Avenza Maps.</p>`;
+
 function open(name){
   detail = name; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render();
   const g = GAUGES[name]; if(g) panVisible([g.lat, g.lon]);
@@ -166,9 +179,10 @@ function render(){
     list.map(({r, d}) => { const b = band(r), g = GAUGES[r.name];
       return `<button type="button" class="row river" data-n="${esc(r.name)}">
         <i class="dot ${b ? "r-" + b.cls : ""}" aria-label="${b ? b.label : "No rating"}"></i>
-        <span><span class="nm">${esc(r.name)}</span><div class="sub">${g ? esc(g.area) : "Location not mapped"}${d != null ? ` · ${Math.round(d)} km` : ""}</div></span>
+        <span><span class="nm">${esc(r.name)}</span><div class="sub">${g ? esc(g.area) : "Location not mapped"}${d != null ? ` · ${Math.round(d)} km` : ""}${mapsFor(r.name).length ? ` · ${mapsFor(r.name).length} river map${mapsFor(r.name).length > 1 ? "s" : ""}` : ""}</div></span>
         <span class="lv">${r.level != null ? r.level + " m" : "–"}<small style="color:${b ? `var(--${b.cls === "good" ? "good" : b.cls === "low" ? "low" : "bad"})` : "inherit"}">${b ? b.label : ""}</small></span>
       </button>`; }).join("") +
+    `<h3>Other river maps</h3><p class="meta" style="margin:-4px 0 6px">Club maps for rivers without a gauge here.</p><div class="card">${RIVER_MAPS.filter(m => !m.gauges.length).map(mapLink).join("")}${mapTerms}</div>` +
     `<p class="note">Levels and ratings are copied every 30 minutes from the <a href="${CLUB}" target="_blank" rel="noopener">Whitehorse Canoe Club</a>, which reads Bureau of Meteorology and Melbourne Water gauges. Ratings are the club's guide for paddling, not a safety assessment: check conditions and warnings before you go.</p>`;
   $("body").querySelectorAll(".row").forEach(b => b.onclick = () => open(b.dataset.n));
 }
@@ -185,6 +199,7 @@ function renderRiver(r){
       <div class="card"><h4>The club's levels for this river</h4>
         <div class="scale">${BANDS.map((x, i) => `<div class="${b === x ? "on" : ""}" style="background:${col(x.cls)}">${x.label}<small>${esc(r.bands[i] || "")} m</small></div>`).join("")}</div>
         <p class="meta" style="margin-top:8px">Gauge height in metres. Green is good, orange is low, red is too low, high or in flood.</p></div>
+      ${mapsFor(r.name).length ? `<div class="card"><h4>River maps</h4>${mapsFor(r.name).map(mapLink).join("")}${mapTerms}</div>` : `<div class="card"><h4>River maps</h4><p class="meta">The club has no map for this river yet. <a href="${TERMS}" target="_blank" rel="noopener">See all club maps</a>.</p></div>`}
       ${g ? `<div class="card"><h4>Gauge</h4><ul class="facts"><li>${esc(g.gauge)}</li><li>The map pin is near the gauge (its town or bridge), not a put-in.</li></ul></div>` : ""}
       <div class="btns">
         ${r.graph ? `<a href="${esc(r.graph)}" target="_blank" rel="noopener">7-day graph</a>` : ""}
