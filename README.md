@@ -8,7 +8,7 @@ Three trip-planning maps behind one Camping / Snorkelling / Surfing toggle.
 - **Wildlife** (`wildlife/`): a full-screen map with Find me, place search and a Satellite option. The bottom panel has four tabs: Wildlife (top 10 species within 3 to 25 km, plus birds, mammals, reptiles and frogs, sea life (fish, sharks, whales, dolphins and seals, on the coast only), trees and plants, insects and fungi), Places (Wikipedia articles with a location nearby, shown on the map), History and Geology. Tap a species for photos, how to identify it, facts and where it has been seen. Species come from iNaturalist, places and text from Wikipedia, and search from OpenStreetMap.
 - **Climbing** (`climb/`): about 24 Victorian climbing areas on a map, rated Good, Fair or Poor for climbing each of the next 4 days from the forecast (rain, heat, cold, wind, and recent rain on the rock, with a stricter rule for sandstone). Each crag has a short summary, a 4-day forecast, access notices for the Grampians and Arapiles, directions and a link to its routes on theCrag.
 - **Hiking** (`hike/`): walks mapped in OpenStreetMap, listed by distance from you or any spot you tap or search, with length filters. Each walk shows its route on the map, length, total climb and a height profile, an estimated walking time, a 4-day forecast at the start and directions. A live search also lists other named walking paths within 6 km when the OpenStreetMap servers are not busy. A "By park" view lists popular walks for each park and region, and long-distance trails are split into sections between their campsites.
-- **Hit list** (`hitlist/`): your own list of activities on a map of Victoria. Tap one to zoom to it, and tick it off when done (saved on the device). Add activities in `hitlist/activities.js`.
+- **Hit list** (`hitlist/`): your own list of activities on a map of Victoria. Tap one to zoom to it and see its weather (climbing uses the Climbing tab's rating, diving and snorkelling the Snorkelling tab's, everything else the Hiking tab's 4-day forecast), and tick it off when done (saved on the device). Add activities in `hitlist/activities.js`.
 - **Rivers** (`rivers/`): river gauge levels read straight from the Bureau of Meteorology and Melbourne Water, rated against the paddling levels the [Whitehorse Canoe Club](https://www.whitehorsecanoeclub.com/levels.php) uses for each river. Pins are green for good, orange for low and red for stay home, high or flood. Each river shows a 7-day chart, whether it is rising or falling, and the club's river maps. A GitHub Action (`.github/workflows/rivers.yml`) runs `tools/fetch_rivers.py` every 30 minutes to update `rivers/levels.json`.
 
 Open `index.html` through any web server (GitHub Pages, or `serve.ps1` below). Opening the file directly from disk won't work, because browsers block the live data requests from `file://` pages.
@@ -42,15 +42,16 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `wildlife/history.js` | History of each region, from First Peoples to today |
 | `locate-leaflet.js` | "Locate me" button shared by the camping and snorkelling maps |
 | `serve.ps1` | Local preview server for Windows |
-| `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the Fire danger button, and the script that refreshes them |
+| `fire.json`, `tools/update-fire.ps1` | Fire danger ratings for the fire button on each map, and the script that refreshes them |
 | `climb/index.html`, `climb/crags.js` | Climbing app and its list of crags |
 | `hike/index.html`, `hike/walks.json`, `hike/parks.js` | Hiking app, its walks from OpenStreetMap and the popular walks by park |
 | `rivers/index.html`, `rivers/gauges.json`, `rivers/maps.js`, `rivers/levels.json` | Rivers app, gauges with their paddling levels, club river maps, and the latest readings |
 | `tools/fetch_rivers.py`, `.github/workflows/rivers.yml` | Reads the gauges every 30 minutes |
-| `hitlist/index.html`, `hitlist/activities.js` | Hit list app and your list of activities |
+| `hitlist/index.html`, `hitlist/activities.js`, `hitlist/weather.js` | Hit list app, your list of activities, and the weather for each |
+| `fire-control.js` | Fire danger button on every map: the rating for the fire district in the middle of the map |
 | `ui/sheet.css`, `ui/sheet.js` | Full-screen map and bottom panel shared by Climbing and Hiking |
 | `tools/build_walks.py` | Rebuilds `hike/walks.json` from an Overpass download (instructions at the top of the file) |
-| `fire-districts.geojson` | Victoria's 9 fire districts for the fire map, simplified from the Bureau of Meteorology's fire weather district boundaries (IDM00007) |
+| `fire-districts.geojson` | Victoria's 9 fire districts for the fire button, simplified from the Bureau of Meteorology's fire weather district boundaries (IDM00007) |
 | `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Home-screen app name and icons (iPhone: Share → Add to Home Screen) |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 

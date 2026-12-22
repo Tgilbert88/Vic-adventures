@@ -31,6 +31,11 @@
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btns a,.btns button{background:var(--ink);color:#fff;text-decoration:none;font:800 14px var(--f);padding:9px 14px;border-radius:999px;border:0;cursor:pointer}
 .btns .alt{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+table.fc{width:100%;border-collapse:collapse;font-size:13px}
+table.fc th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:2px 4px}
+table.fc td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
+.verdict{display:flex;gap:10px;align-items:flex-start}
+.verdict b{font:900 17px/1.25 var(--f)}
 .progress{height:8px;border-radius:99px;background:#e7e1d3;overflow:hidden;margin:4px 0 2px}
 .progress b{display:block;height:100%;background:#2e9d4a;border-radius:99px}
 </style>
@@ -62,6 +67,8 @@
 <script src="../locate-leaflet.js"></script>
 <script src="../ui/sheet.js"></script>
 <script src="activities.js"></script>
+<script src="weather.js"></script>
+<script src="../fire-control.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -96,6 +103,7 @@ $("satBtn").onclick = e => {
 };
 const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", fly:false, onLocate: ll => { from = [ll.lat, ll.lng]; render(); }}) : null;
 $("findBtn").onclick = () => { if(loc){ loc.stop(); loc.locate(); } };
+if(window.addFireControl) addFireControl(map, {position:"topright"});
 const zoomClass = () => map.getContainer().classList.toggle("zin", map.getZoom() >= 10);
 map.on("zoomend", zoomClass);
 
@@ -170,6 +178,7 @@ function renderAct(a){
     <div class="dt">
       <div class="card"><p><span class="ico" style="background:${t.color};display:inline-grid;width:22px;height:22px;font-size:11px;vertical-align:-5px;margin-right:6px">${initial(a)}</span><b>${esc(t.label)}</b>${from ? ` · ${Math.round(km(from[0], from[1], a.lat, a.lon))} km from you` : ""}</p>
         ${a.note ? `<p style="margin-top:6px">${esc(a.note)}</p>` : ""}</div>
+      <div id="wx"><div class="skeleton" style="height:90px"></div></div>
       <div class="btns">
         <button type="button" id="doneBtn" class="${isDone ? "" : "alt"}">${isDone ? "✓ Done" : "Tick off"}</button>
         <a href="https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lon}" target="_blank" rel="noopener">Directions</a>
@@ -179,6 +188,8 @@ function renderAct(a){
     </div>`;
   $("back").onclick = () => { detail = null; render(); showVictoria(true); };
   $("doneBtn").onclick = () => toggleDone(a);
+  wxHTML(a).then(h => { if(detail === a) $("wx").innerHTML = h; })
+    .catch(() => { if(detail === a) $("wx").innerHTML = `<p class="err">Couldn't load the forecast just now.</p>`; });
 }
 
 // Start on the whole of Victoria.

@@ -178,6 +178,7 @@ h3{font:900 13px var(--f);letter-spacing:.08em;text-transform:uppercase;color:va
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../locate-leaflet.js"></script>
+<script src="../fire-control.js"></script>
 <script src="regions.js"></script>
 <script src="history.js"></script>
 <script>
@@ -229,6 +230,7 @@ document.getElementById("satBtn").onclick = e => {
   e.currentTarget.setAttribute("aria-pressed", on);
 };
 const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", fly:false, onLocate: ll => setPlace(ll.lat, ll.lng, true)}) : null;
+if (window.addFireControl) addFireControl(map, { position: 'topright' });
 document.getElementById("findBtn").onclick = () => { if(loc){ loc.stop(); loc.locate(); } };
 let pin = null, ring = null;
 const poiLayer = L.layerGroup().addTo(map), seenLayer = L.layerGroup().addTo(map);

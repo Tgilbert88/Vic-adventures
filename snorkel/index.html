@@ -195,6 +195,7 @@ details.settings summary{cursor:pointer;font:600 14px var(--f-display);letter-sp
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../locate-leaflet.js"></script>
+<script src="../fire-control.js"></script>
 <script src="sites.js"></script>
 <script src="guide.js"></script>
 <script>
@@ -452,6 +453,7 @@ L.control.layers({
   "Satellite": esri("World_Imagery"),
 }, null, {position:"topright"}).addTo(map);
 if(window.addLocateControl) addLocateControl(map, {position:"topleft", zoom:12});
+if (window.addFireControl) addFireControl(map, { position: 'topleft' });
 const windLayer = L.layerGroup().addTo(map);
 const markers = SITES.map(s=>{
   const mk = L.circleMarker([s.lat,s.lon], {radius:7, weight:1.5, color:"#06141c", fillColor:"#59707c", fillOpacity:.95})

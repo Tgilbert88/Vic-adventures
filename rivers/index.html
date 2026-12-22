@@ -69,6 +69,7 @@ a.map small{display:block;color:var(--muted);font-size:12.5px;font-weight:700}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../locate-leaflet.js"></script>
+<script src="../fire-control.js"></script>
 <script src="../ui/sheet.js"></script>
 <script src="maps.js"></script>
 <script>
@@ -107,6 +108,7 @@ $("satBtn").onclick = e => {
   e.currentTarget.setAttribute("aria-pressed", on);
 };
 const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", fly:false, onLocate: ll => { from = [ll.lat, ll.lng]; fromName = "you"; render(); }}) : null;
+if (window.addFireControl) addFireControl(map, { position: 'topright' });
 $("findBtn").onclick = () => { if(loc){ loc.stop(); loc.locate(); } };
 const zoomClass = () => map.getContainer().classList.toggle("zin", map.getZoom() >= 9);
 map.on("zoomend", zoomClass); zoomClass();

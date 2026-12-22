@@ -183,6 +183,7 @@ h3{font:600 14px var(--f-display);letter-spacing:.1em;text-transform:uppercase;c
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script src="../fire-control.js"></script>
 <script>
 "use strict";
 const DAYS = 4, HOURS = DAYS*24, STEP = 4, TZ = "Australia/Melbourne";
@@ -376,6 +377,7 @@ const geolocate = new maplibregl.GeolocateControl({
   trackUserLocation: true, showAccuracyCircle: true, fitBoundsOptions: {maxZoom:13},
 });
 map.addControl(geolocate, "top-right");
+if(window.addFireControl) addFireControl(map, {position:"top-right"});
 function locateToast(msg){
   let t = document.querySelector(".locate-toast");
   if(!t){ t = document.createElement("div"); t.className = "locate-toast"; t.setAttribute("role","status"); document.getElementById("map").appendChild(t); }

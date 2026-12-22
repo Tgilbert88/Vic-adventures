@@ -394,6 +394,7 @@ aside {
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../locate-leaflet.js"></script>
+<script src="../fire-control.js"></script>
 <script>
 // Parks Victoria bookable sites, from bookings.parks.vic.gov.au (Bookeasy feed), Oct 2026.
 // [name, park, lat, lng, type, alias, id]
@@ -746,6 +747,7 @@ const StationToggle = L.Control.extend({
 new StationToggle().addTo(map);
 if (state.stations) stationLayer.addTo(map);
 if (window.addLocateControl) addLocateControl(map, { position: 'topleft', zoom: 10 });
+if (window.addFireControl) addFireControl(map, { position: 'topleft' });
 
 const layer = L.layerGroup().addTo(map);
 const markers = new Map();
