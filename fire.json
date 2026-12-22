@@ -1,7 +1,7 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Tue, 22 Dec 2026 01:14:09 GMT",
+  "feedDate": "Tue, 22 Dec 2026 07:54:13 GMT",
   "days": [
     {
       "date": "2026-12-22",
@@ -31,7 +31,7 @@
     },
     {
       "date": "2026-12-23",
-      "issued": "Tuesday, 22 December 2026 05:30 AM",
+      "issued": "Tuesday, 22 December 2026 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -57,7 +57,7 @@
     },
     {
       "date": "2026-12-24",
-      "issued": "Tuesday, 22 December 2026 05:30 AM",
+      "issued": "Tuesday, 22 December 2026 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -71,19 +71,19 @@
       },
       "ratings": {
         "Central": "MODERATE",
-        "East Gippsland": "MODERATE",
+        "East Gippsland": "NO RATING",
         "Mallee": "HIGH",
         "North Central": "MODERATE",
         "North East": "MODERATE",
         "Northern Country": "HIGH",
         "South West": "MODERATE",
-        "West and South Gippsland": "MODERATE",
+        "West and South Gippsland": "NO RATING",
         "Wimmera": "HIGH"
       }
     },
     {
       "date": "2026-12-25",
-      "issued": "Tuesday, 22 December 2026 05:30 AM",
+      "issued": "Tuesday, 22 December 2026 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -97,7 +97,7 @@
       },
       "ratings": {
         "Central": "MODERATE",
-        "East Gippsland": "MODERATE",
+        "East Gippsland": "NO RATING",
         "Mallee": "HIGH",
         "North Central": "MODERATE",
         "North East": "MODERATE",
@@ -109,7 +109,7 @@
     },
     {
       "date": "2026-12-26",
-      "issued": "",
+      "issued": "Tuesday, 22 December 2026 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -122,15 +122,15 @@
         "Wimmera": false
       },
       "ratings": {
-        "Central": "NO RATING",
+        "Central": "MODERATE",
         "East Gippsland": "NO RATING",
-        "Mallee": "NO RATING",
-        "North Central": "NO RATING",
-        "North East": "NO RATING",
-        "Northern Country": "NO RATING",
-        "South West": "NO RATING",
+        "Mallee": "MODERATE",
+        "North Central": "MODERATE",
+        "North East": "MODERATE",
+        "Northern Country": "MODERATE",
+        "South West": "MODERATE",
         "West and South Gippsland": "NO RATING",
-        "Wimmera": "NO RATING"
+        "Wimmera": "MODERATE"
       }
     }
   ]
