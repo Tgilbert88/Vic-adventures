@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hit list</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="../ui/sheet.css">
+<style>
+.row.act{grid-template-columns:30px minmax(0,1fr) auto;padding:9px 10px;align-items:center}
+.row.act.on{outline:2.5px solid var(--ink)}
+.ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 13px/1 var(--f)}
+.row.act.done .nm{text-decoration:line-through;color:var(--muted)}
+.tick{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:transparent;font:900 15px/1 var(--f)}
+.tick[aria-pressed="true"]{background:#2e9d4a;border-color:#2e9d4a;color:#fff}
+.act-pin{display:flex;align-items:center;gap:4px;transform:translate(-11px,-11px);white-space:nowrap;font:800 11.5px/1 var(--f);color:#1d2b33;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.act-pin i{width:22px;height:22px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);flex:none;display:grid;place-items:center;color:#fff;font:900 10px/1 var(--f);font-style:normal}
+.act-pin.done i{opacity:.55}
+.act-pin.on i{transform:scale(1.3);border-color:var(--ink)}
+.act-pin span{display:none}
+.zin .act-pin span,.act-pin.on span{display:inline}
+.key{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:8px -16px 4px;padding:2px 16px}
+.key::-webkit-scrollbar{display:none}
+.chip{flex:none}
+.key span{display:inline-flex;align-items:center;gap:5px}
+.key i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font:800 13px var(--f);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns a,.btns button{background:var(--ink);color:#fff;text-decoration:none;font:800 14px var(--f);padding:9px 14px;border-radius:999px;border:0;cursor:pointer}
+.btns .alt{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.progress{height:8px;border-radius:99px;background:#e7e1d3;overflow:hidden;margin:4px 0 2px}
+.progress b{display:block;height:100%;background:#2e9d4a;border-radius:99px}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of the hit list"></div>
+
+<div class="top">
+  <h1 class="title">Hit list</h1>
+  <form class="search" id="search" role="search">
+    <input id="q" type="search" placeholder="Search your hit list" aria-label="Search your hit list" autocomplete="off" enterkeyhint="go">
+    <button type="submit">Go</button>
+  </form>
+</div>
+
+<div class="fab">
+  <button type="button" class="sat" id="satBtn" aria-pressed="false">Satellite</button>
+  <button type="button" class="find" id="findBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>Find me</button>
+</div>
+
+<section class="sheet" id="sheet" aria-label="Hit list">
+  <button type="button" class="grab" id="grab" aria-label="Expand or shrink the panel"><span></span></button>
+  <div class="head" id="head"></div>
+  <div class="scroll" id="scroll" aria-live="polite"><div class="body" id="body"></div></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../locate-leaflet.js"></script>
+<script src="../ui/sheet.js"></script>
+<script src="activities.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const km = (a, b, c, d) => Math.hypot(a - c, (b - d) * Math.cos(a * Math.PI / 180)) * 111;
+const VIC = [[-39.2, 140.96], [-33.98, 149.98]];
+const typeOf = a => TYPES[a.type] || TYPES.other;
+const initial = a => typeOf(a).label[0];
+ACTIVITIES.forEach((a, i) => a.id = a.id || "a" + i + "-" + a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30));
+
+// Ticked-off activities, kept on this device.
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem("vo-hitlist-done") || "[]")); } catch(e) {}
+const saveDone = () => { try { localStorage.setItem("vo-hitlist-done", JSON.stringify([...done])); } catch(e) {} };
+
+let detail = null, from = null, filter = "all";
+
+// ---------- Map ----------
+const map = L.map("map", {zoomControl:false, minZoom:5, zoomSnap:0.25});
+L.control.zoom({position:"topright"}).addTo(map);
+const esri = svc => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, {maxZoom:19, attribution:"Tiles &copy; Esri"});
+map.createPane("shade"); map.getPane("shade").style.zIndex = 250;
+map.getPane("shade").style.mixBlendMode = "multiply"; map.getPane("shade").style.pointerEvents = "none";
+const terrain = L.layerGroup([esri("World_Topo_Map"),
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", {pane:"shade", opacity:0.45, maxZoom:16})]).addTo(map);
+const satellite = L.layerGroup([esri("World_Imagery"), esri("Reference/World_Boundaries_and_Places")]);
+$("satBtn").onclick = e => {
+  const on = !map.hasLayer(satellite);
+  if(on){ map.removeLayer(terrain); satellite.addTo(map); } else { map.removeLayer(satellite); terrain.addTo(map); }
+  e.currentTarget.textContent = on ? "Map" : "Satellite";
+  e.currentTarget.setAttribute("aria-pressed", on);
+};
+const loc = window.addLocateControl ? addLocateControl(map, {position:"topleft", fly:false, onLocate: ll => { from = [ll.lat, ll.lng]; render(); }}) : null;
+$("findBtn").onclick = () => { if(loc){ loc.stop(); loc.locate(); } };
+const zoomClass = () => map.getContainer().classList.toggle("zin", map.getZoom() >= 10);
+map.on("zoomend", zoomClass);
+
+// The visible map is the part above the panel (or beside it on wide screens).
+const pad = () => { const wide = innerWidth >= 820, sheetH = Math.min([118, innerHeight * 0.46, innerHeight * 0.46][size], innerHeight * 0.5);
+  return {paddingTopLeft:[wide ? 450 : 16, 120], paddingBottomRight:[16, wide ? 16 : sheetH + 10]}; };
+function showVictoria(animate){ map.invalidateSize(); const p = pad(); p.paddingTopLeft[1] = innerWidth >= 820 ? 70 : 110; map.fitBounds([[-39.15, 141.0], [-34.0, 149.9]], {...p, animate}); }
+addEventListener("resize", () => { if(!detail) showVictoria(false); });
+function zoomTo(a){
+  const p = pad(), target = map.project([a.lat, a.lon], a.zoom || 14);
+  // Shift the point so it lands in the middle of the visible part of the map.
+  const shift = L.point((p.paddingTopLeft[0] - p.paddingBottomRight[0]) / 2, (p.paddingTopLeft[1] - p.paddingBottomRight[1]) / 2);
+  map.flyTo(map.unproject(target.subtract(shift), a.zoom || 14), a.zoom || 14, {duration:1.2});
+}
+
+const markers = new Map();
+function drawPins(){
+  ACTIVITIES.forEach(a => {
+    const icon = L.divIcon({className:"", iconSize:[0,0], html:`<div class="act-pin${done.has(a.id) ? " done" : ""}${detail === a ? " on" : ""}"><i style="background:${typeOf(a).color}">${done.has(a.id) ? "✓" : initial(a)}</i><span>${esc(a.name)}</span></div>`});
+    let m = markers.get(a.id);
+    if(m) m.setIcon(icon);
+    else { m = L.marker([a.lat, a.lon], {title:a.name, keyboard:true, icon}).addTo(map); m.on("click", () => open(a)); markers.set(a.id, m); }
+    m.setZIndexOffset(detail === a ? 1000 : 0);
+  });
+}
+
+// ---------- Search ----------
+$("search").onsubmit = e => {
+  e.preventDefault();
+  const q = $("q").value.trim().toLowerCase(); if(!q) return;
+  const hit = ACTIVITIES.find(a => (a.name + " " + a.place + " " + typeOf(a).label).toLowerCase().includes(q));
+  $("q").blur();
+  if(hit) open(hit); else { $("q").value = ""; $("q").placeholder = "Not on your list yet"; }
+};
+
+// ---------- Panel ----------
+function open(a){ detail = a; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render(); zoomTo(a); }
+function toggleDone(a){ done.has(a.id) ? done.delete(a.id) : done.add(a.id); saveDone(); render(); }
+
+function render(){
+  drawPins();
+  if(detail) return renderAct(detail);
+  const n = ACTIVITIES.length, d = ACTIVITIES.filter(a => done.has(a.id)).length;
+  $("head").innerHTML = `<div class="where"><b>My hit list</b><small>${d} of ${n} done${from ? " · nearest first" : ""}</small></div>`;
+  const types = [...new Set(ACTIVITIES.map(a => a.type))];
+  let list = ACTIVITIES.filter(a => filter === "all" || a.type === filter).map(a => ({a, d: from ? km(from[0], from[1], a.lat, a.lon) : null}));
+  if(from) list.sort((x, y) => x.d - y.d);
+  // Still to do first, ticked-off ones at the end.
+  list.sort((x, y) => done.has(x.a.id) - done.has(y.a.id));
+  $("body").innerHTML = `<div class="progress" aria-hidden="true"><b style="width:${n ? d / n * 100 : 0}%"></b></div>
+    <div class="key">${["all", ...types].map(t => t === "all" ? `<button type="button" class="chip" data-t="all" aria-pressed="${filter === "all"}">All</button>`
+      : `<button type="button" class="chip" data-t="${t}" aria-pressed="${filter === t}"><i style="background:${(TYPES[t] || TYPES.other).color}"></i>${esc((TYPES[t] || TYPES.other).label)}</button>`).join("")}</div>` +
+    list.map(({a, d}) => `<div class="row act${done.has(a.id) ? " done" : ""}" data-id="${a.id}" role="button" tabindex="0">
+        <span class="ico" style="background:${typeOf(a).color}" aria-hidden="true">${initial(a)}</span>
+        <span><span class="nm">${esc(a.name)}</span><div class="sub">${esc(a.place)}${d != null ? ` · ${Math.round(d)} km` : ""}</div></span>
+        <button type="button" class="tick" data-tick="${a.id}" aria-pressed="${done.has(a.id)}" aria-label="${done.has(a.id) ? "Done: tap to untick" : "Tick off"} ${esc(a.name)}">✓</button>
+      </div>`).join("") +
+    `<p class="note">Tap an activity to zoom to it. Tick it off when you've done it; ticks are saved on this device.</p>`;
+  $("body").querySelectorAll(".row.act").forEach(r => {
+    const a = ACTIVITIES.find(x => x.id === r.dataset.id);
+    r.onclick = e => { if(!e.target.closest(".tick")) open(a); };
+    r.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); open(a); } };
+  });
+  $("body").querySelectorAll("[data-tick]").forEach(b => b.onclick = () => toggleDone(ACTIVITIES.find(x => x.id === b.dataset.tick)));
+  $("body").querySelectorAll(".chip").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
+}
+
+function renderAct(a){
+  const t = typeOf(a), isDone = done.has(a.id);
+  $("head").innerHTML = `<div class="where"><b>${esc(a.name)}</b><small>${esc(a.place)}</small></div>`;
+  $("body").innerHTML = `<button type="button" class="back" id="back">&larr; Whole hit list</button>
+    <div class="dt">
+      <div class="card"><p><span class="ico" style="background:${t.color};display:inline-grid;width:22px;height:22px;font-size:11px;vertical-align:-5px;margin-right:6px">${initial(a)}</span><b>${esc(t.label)}</b>${from ? ` · ${Math.round(km(from[0], from[1], a.lat, a.lon))} km from you` : ""}</p>
+        ${a.note ? `<p style="margin-top:6px">${esc(a.note)}</p>` : ""}</div>
+      <div class="btns">
+        <button type="button" id="doneBtn" class="${isDone ? "" : "alt"}">${isDone ? "✓ Done" : "Tick off"}</button>
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lon}" target="_blank" rel="noopener">Directions</a>
+        <a class="alt" href="https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lon}" target="_blank" rel="noopener">Open in Google Maps</a>
+      </div>
+      <p class="note">${a.lat.toFixed(4)}, ${a.lon.toFixed(4)}</p>
+    </div>`;
+  $("back").onclick = () => { detail = null; render(); showVictoria(true); };
+  $("doneBtn").onclick = () => toggleDone(a);
+}
+
+// Start on the whole of Victoria.
+showVictoria(false); zoomClass();
+render();
+</script>
+</body>
+</html>
