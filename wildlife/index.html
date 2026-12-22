@@ -122,6 +122,15 @@ h3{font:900 13px var(--f);letter-spacing:.08em;text-transform:uppercase;color:va
 .timeline li:last-child::before{background:var(--coral)}
 .timeline h4{margin:0 0 3px;font:900 13px var(--f);letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
 .timeline p{margin:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 4px}
+.seg button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px 6px;font:900 14px var(--f);color:var(--ink);cursor:pointer}
+.seg button small{display:block;font:700 11.5px var(--f);color:var(--muted);margin-top:2px}
+.seg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.seg button[aria-pressed="true"] small{color:#cfe1e8}
+.more{display:block;margin:10px 0 0;border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;font:800 13.5px var(--f);cursor:pointer}
+.more[aria-expanded="true"]{background:var(--ink);color:#fff}
+.more-box{margin-top:2px}
+.timeline .more{margin-top:6px;padding:5px 12px;font-size:12.5px}
 .forces{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .forces span{font:800 12.5px/1 var(--f);padding:6px 10px;border-radius:999px;background:#efe3cc;color:#6a4a17;text-transform:capitalize}
 
@@ -187,7 +196,7 @@ const km = (a, b, c, d) => Math.hypot(a - c, (b - d) * Math.cos(a * Math.PI / 18
 
 // Wildlife groups (iNaturalist "iconic taxa" or taxon ids). Sea life is only offered near the coast.
 const GROUPS = [
-  {id:"top", label:"Top 10", dot:"#0d4a63", q:"without_taxon_id=43584"},                    // everything except people
+  {id:"top", label:"All", dot:"#0d4a63", q:"without_taxon_id=43584"},                    // everything except people
   {id:"birds", label:"Birds", dot:"#e5a823", q:"iconic_taxa=Aves"},
   {id:"mammals", label:"Mammals", dot:"#9a6233", q:"iconic_taxa=Mammalia"},
   {id:"reptiles", label:"Reptiles & frogs", dot:"#5aa02c", q:"iconic_taxa=Reptilia,Amphibia"},
@@ -199,6 +208,7 @@ const GROUPS = [
 ];
 const KIND = {Aves:"Bird", Mammalia:"Mammal", Reptilia:"Reptile", Amphibia:"Frog", Plantae:"Plant", Insecta:"Insect", Arachnida:"Spider", Fungi:"Fungus", Actinopterygii:"Fish", Mollusca:"Mollusc", Chromista:"Seaweed", Animalia:"Animal"};
 
+let listMode = "common";   // species list: "common" (seen less often, wider area) or "top" (top 10)
 let place = null, tab = "wildlife", group = "top", radius = 10, marineOK = null, detail = null, poiDetail = null;
 const cache = new Map();
 
@@ -423,6 +433,77 @@ function getWiki(title){
 const wikiTitle = url => url ? decodeURIComponent(url.split("/wiki/")[1] || "").replace(/_/g, " ") : null;
 const wikiLink = title => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
 
+// ---------- "Tell me more" ----------
+// A button at the end of an item that opens more detail underneath (loaded once, then toggled).
+let moreSeq = 0;
+function moreBtn(){
+  const id = "more" + (++moreSeq);
+  return {id, html:`<button type="button" class="more" id="${id}" aria-expanded="false" aria-controls="${id}-box">Tell me more</button><div class="more-box" id="${id}-box" hidden></div>`};
+}
+function wireMore(id, loader){
+  const b = $(id); if(!b) return;
+  b.onclick = async () => {
+    const box = $(id + "-box");
+    if(!box.hidden){ box.hidden = true; b.textContent = "Tell me more"; b.setAttribute("aria-expanded", "false"); return; }
+    if(!box.dataset.done){
+      b.textContent = "Loading…"; b.disabled = true;
+      try { box.innerHTML = (await loader()) || `<p class="meta">There's nothing more to add here.</p>`; box.dataset.done = 1; }
+      catch(e){ box.innerHTML = `<p class="meta">Couldn't reach Wikipedia just now. Try again in a moment.</p>`; }
+      b.disabled = false;
+    }
+    box.hidden = false; b.textContent = "Show less"; b.setAttribute("aria-expanded", "true");
+  };
+}
+const cap = s => s.replace(/^\w/, c => c.toUpperCase());
+// Wikipedia sections as cards, skipping those already shown and the reference lists at the end.
+const SKIP_SECS = /^(see also|references|notes|further reading|external links|bibliography|sources|gallery|citations|footnotes|works cited)/;
+function sectionCards(secs, shown, {skipIntro = 0, maxSecs = 5, perSec = 5} = {}){
+  const out = [];
+  const intro = sentenceList(secs.intro).slice(skipIntro, skipIntro + 6);
+  if(intro.length) out.push(`<div class="card"><h4>More detail</h4><p>${esc(intro.join(" "))}</p></div>`);
+  Object.keys(secs).filter(k => k !== "intro" && !shown.has(k) && !SKIP_SECS.test(k)).forEach(k => {
+    if(out.length > maxSecs) return;
+    const s = sentenceList(secs[k]).slice(0, perSec);
+    if(s.length >= 2) out.push(`<div class="card"><h4>${esc(cap(k))}</h4><p>${esc(s.join(" "))}</p></div>`);
+  });
+  return out.join("");
+}
+// Names in a passage (Great Ocean Road, Torquay Basin, Wadawurrung...), to look up on Wikipedia.
+const NOT_NAMES = /^(The|This|These|That|Those|There|Their|They|It|Its|In|On|At|By|For|From|Many|Most|Some|Since|After|Before|During|Between|When|While|Today|Later|Early|About|Around|Over|Under|With|Here|Ships|People|Settlers|Squatters|Each|Both|Its|A|An|And|But|Also|Much|More|Roughly|Nearly|Up|Once|Now|First|Rocks?)$/;
+function namesIn(text){
+  const found = [], seen = new Set();
+  for(const m of String(text).matchAll(/\b[A-Z][\w'’.-]*(?:\s+(?:of|the|de|and|von|[A-Z][\w'’.-]*))*\b/g)){
+    let n = m[0].replace(/\s+(of|the|de|and|von)$/i, "").replace(/[.'’]+$/, "");
+    const words = n.split(/\s+/);
+    if(words.length === 1 && (NOT_NAMES.test(n) || n.length < 4)) continue;
+    if(words.length > 1 && NOT_NAMES.test(words[0])) n = words.slice(1).join(" ");
+    if(!n || NOT_NAMES.test(n) || /^\d/.test(n) || seen.has(n.toLowerCase())) continue;
+    seen.add(n.toLowerCase()); found.push(n);
+  }
+  return found;
+}
+// Find the Wikipedia article for a name (searching within Victoria first), keeping only close matches.
+const findArticle = name => memo("find|" + name, async () => {
+  for(const q of [`${name} Victoria Australia`, name]){
+    const j = await (await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=3&format=json&origin=*`)).json();
+    const key = name.toLowerCase().split(/\s+/).filter(w => w.length > 3 && !/^(river|mount|lake|national|park)$/.test(w));
+    const hit = (j.query?.search || []).find(r => !/^(List of|Index of)/.test(r.title) && key.some(w => r.title.toLowerCase().includes(w)));
+    if(hit) return hit.title;
+  }
+  return null;
+});
+// Short Wikipedia summaries for the places, people and events named in a passage.
+async function relatedCards(text, exclude = [], max = 3){
+  const names = namesIn(text).filter(n => !exclude.some(x => x && x.toLowerCase() === n.toLowerCase())).slice(0, 7);
+  const titles = (await Promise.all(names.map(n => findArticle(n).catch(() => null)))).filter((t, i, a) => t && a.indexOf(t) === i).slice(0, max);
+  const pages = await Promise.all(titles.map(t => getWiki(t).catch(() => null)));
+  return pages.filter(Boolean).map(w => {
+    const s = sentenceList(w.secs.intro).slice(0, 4);
+    return s.length ? `<div class="card"><h4>${esc(w.title.replace(/, Victoria$/, ""))}</h4><p>${esc(s.join(" "))}</p>
+      <div class="links" style="margin-top:6px"><a href="${wikiLink(w.title)}" target="_blank" rel="noopener">Read on Wikipedia</a></div></div>` : "";
+  }).join("");
+}
+
 // Places of interest: Wikipedia articles with a location inside the circle (Wikipedia searches up to 10 km).
 function getPlaces(){
   const {lat, lon} = place, r = Math.min(radius, 10);
@@ -478,47 +559,53 @@ document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
   render();
 });
 
-async function renderList(){
-  const body = $("body"), g = GROUPS.find(x => x.id === group), at = place, title = group === "top" ? "Top 10 local species" : `Top ${g.label.toLowerCase()}`;
-  body.innerHTML = `<h3>${esc(title)}</h3>${'<div class="skeleton"></div>'.repeat(4)}`;
-  let res;
-  try { res = await getSpecies(group); }
-  catch(e){ if(at === place) body.innerHTML = `<div class="err">Couldn't reach iNaturalist just now. Check your connection and try again.</div>`; return; }
-  if(at !== place || g.id !== group || tab !== "wildlife" || detail) return;
-  if(!res.list.length){ body.innerHTML = `<div class="empty"><b>None recorded</b>No ${esc(g.label.toLowerCase())} have been recorded within ${radius} km. Try a bigger radius.</div>`; return; }
-  body.innerHTML = `<h3>${esc(title)}</h3>${res.list.map((s, i) => `
-    <button type="button" class="row" data-id="${s.id}">
-      <span class="n">${i+1}</span>
+// Species list: two lists, chosen with the buttons at the top. "Common species" (shown first) are animals
+// people hope to see, recorded over a wider area (whales, black cockatoos, snakes, owls, platypus...);
+// "Top 10" is what's recorded most within the circle.
+const speciesRow = (s, n, where) => `<button type="button" class="row" data-id="${s.id}">
+      <span class="n"${n ? "" : ' aria-hidden="true"'}>${n || "·"}</span>
       ${s.default_photo ? `<img src="${esc(s.default_photo.square_url)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
       <span><span class="nm">${esc(s.preferred_common_name || s.name)}</span>${group === "top" && KIND[s.iconic_taxon_name] ? `<span class="tag kind">${KIND[s.iconic_taxon_name]}</span>` : ""}${s.establishment_means?.establishment_means === "introduced" ? '<span class="tag intro">Introduced</span>' : ""}
         <div class="sub sci">${esc(s.name)}</div>
-        <div class="sub">${s.count.toLocaleString()} sighting${s.count === 1 ? "" : "s"} within ${radius} km</div></span>
-    </button>`).join("")}
-    <p class="note">Ranked by how often each has been recorded on iNaturalist within ${radius} km: what people see and photograph most, not a full survey.</p>
-    <div id="alsoFound"></div>`;
-  const pick = list => b => b.onclick = () => { detail = list.find(s => s.id === +b.dataset.id); $("scroll").scrollTop = 0; if(size === 0) setSize(1); render(); };
-  body.querySelectorAll(".row").forEach(pick(res.list));
-  // Less common animals recorded in the wider area, leaving out anything already in the top 10.
-  // Under Top 10 it mixes two each of birds, mammals, reptiles and sea life (sea life only near the coast).
+        <div class="sub">${s.count.toLocaleString()} sighting${s.count === 1 ? "" : "s"} within ${where} km</div></span>
+    </button>`;
+async function renderList(){
+  const body = $("body"), g = GROUPS.find(x => x.id === group), at = place;
+  const topLabel = group === "top" ? "Top 10" : `Top ${g.label.toLowerCase()}`;
+  const seg = (sub1, sub2) => `<div class="seg" role="group" aria-label="Which list">
+      <button type="button" data-m="common" aria-pressed="${listMode === "common"}">Common species<small>${sub1}</small></button>
+      <button type="button" data-m="top" aria-pressed="${listMode === "top"}">${esc(topLabel)}<small>${sub2}</small></button></div>`;
+  const wire = () => body.querySelectorAll(".seg button").forEach(b => b.onclick = () => { listMode = b.dataset.m; $("scroll").scrollTop = 0; renderList(); });
+  body.innerHTML = seg(`within ${wideKm()} km`, `within ${radius} km`) + '<div class="skeleton"></div>'.repeat(4);
+  wire();
+  // Fetch the top 10 and the wider-area species together; switching lists then needs no reload.
   const parts = group === "top" ? ["birds", "mammals", "reptiles", ...(marineOK ? ["marine"] : [])] : [group];
-  let lists;
-  try { lists = await Promise.all(parts.map(getNotable)); } catch(e){ return; }
+  let res, lists;
+  try { [res, lists] = await Promise.all([getSpecies(group), Promise.all(parts.map(getNotable)).catch(() => null)]); }
+  catch(e){ if(at === place) body.innerHTML = `<div class="err">Couldn't reach iNaturalist just now. Check your connection and try again.</div>`; return; }
   if(at !== place || g.id !== group || tab !== "wildlife" || detail) return;
-  const shown = new Set(res.list.map(s => s.id)), per = group === "top" ? Math.ceil(8 / parts.length) : 8;
-  let more = [];
-  lists.forEach(l => more.push(...l.filter(s => !shown.has(s.id) && !more.some(m => m.id === s.id)).slice(0, per)));
-  more = more.slice(0, 8);
-  if(!more.length) return;
-  $("alsoFound").innerHTML = `<h3>Also found in the area</h3>
-    <p class="meta" style="margin:-4px 0 8px">Seen less often, but recorded within ${more[0].wide} km${NOTABLE[group] ? ": birds of prey, owls, cockatoos, whales, seals, snakes and the like" : ""}.</p>
-    ${more.map(s => `<button type="button" class="row" data-id="${s.id}">
-      <span class="n" aria-hidden="true">·</span>
-      ${s.default_photo ? `<img src="${esc(s.default_photo.square_url)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
-      <span><span class="nm">${esc(s.preferred_common_name || s.name)}</span>${KIND[s.iconic_taxon_name] && group === "top" ? `<span class="tag kind">${KIND[s.iconic_taxon_name]}</span>` : ""}${s.establishment_means?.establishment_means === "introduced" ? '<span class="tag intro">Introduced</span>' : ""}
-        <div class="sub sci">${esc(s.name)}</div>
-        <div class="sub">${s.count.toLocaleString()} sighting${s.count === 1 ? "" : "s"} within ${s.wide} km</div></span>
-    </button>`).join("")}`;
-  $("alsoFound").querySelectorAll(".row").forEach(pick(more));
+  // Common species: leave out anything already in the top 10. Under Top 10 it mixes birds, mammals,
+  // reptiles and sea life (sea life only near the coast).
+  const shownTop = new Set(res.list.map(s => s.id)), per = group === "top" ? Math.ceil(10 / parts.length) : 10;
+  let common = [];
+  (lists || []).forEach(l => common.push(...l.filter(s => !shownTop.has(s.id) && !common.some(m => m.id === s.id)).slice(0, per)));
+  common = common.slice(0, 10);
+  const pick = list => b => b.onclick = () => { detail = list.find(s => s.id === +b.dataset.id); $("scroll").scrollTop = 0; if(size === 0) setSize(1); render(); };
+  if(listMode === "common"){
+    body.innerHTML = seg(`within ${wideKm()} km`, `within ${radius} km`) +
+      (common.length ? `<p class="meta" style="margin:6px 0 8px">Animals worth looking out for, recorded within ${common[0].wide} km${NOTABLE[group] ? ": birds of prey, owls, cockatoos, whales, seals, snakes and the like" : ""}. Not in the top 10, so seen less often.</p>
+        ${common.map(s => speciesRow(s, 0, s.wide)).join("")}` :
+        `<div class="empty"><b>None recorded</b>No other ${group === "top" ? "notable animals" : esc(g.label.toLowerCase())} have been recorded within ${wideKm()} km. Try the ${esc(topLabel)} list.</div>`) +
+      `<p class="note">From iNaturalist sightings: what people have recorded, not a full survey.</p>`;
+    body.querySelectorAll(".row").forEach(pick(common));
+  } else {
+    body.innerHTML = seg(`within ${wideKm()} km`, `within ${radius} km`) +
+      (res.list.length ? res.list.map((s, i) => speciesRow(s, i + 1, radius)).join("") :
+        `<div class="empty"><b>None recorded</b>No ${esc(g.label.toLowerCase())} have been recorded within ${radius} km. Try a bigger radius.</div>`) +
+      `<p class="note">Ranked by how often each has been recorded on iNaturalist within ${radius} km: what people see and photograph most, not a full survey.</p>`;
+    body.querySelectorAll(".row").forEach(pick(res.list));
+  }
+  wire();
 }
 
 async function renderSpecies(s){
@@ -561,18 +648,27 @@ async function renderSpecies(s){
   // Facts as bullet points: the summary (iNaturalist's copy is cut short, so Wikipedia's first), then behaviour, diet or breeding.
   const facts = [...sentenceList(secs.intro || stripTags(tx?.wikipedia_summary)).slice(0, 4), ...(behaviourKey ? sentenceList(secs[behaviourKey]).slice(0, 2) : [])]
     .filter((f, i, a) => a.indexOf(f) === i && !/(\.\.\.|…)$/.test(f));
+  const spMore = moreBtn();
   $("info").innerHTML = `
     ${idKey ? `<div class="card"><h4>How to identify</h4><p>${esc(sentences(secs[idKey], 4))}</p></div>` : ""}
     ${facts.length ? `<div class="card"><h4>Facts</h4><ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>` : ""}
     ${habitatKey ? `<div class="card"><h4>Where it lives</h4><p>${esc(sentences(secs[habitatKey], 2))}</p></div>` : ""}
     ${status ? `<div class="card"><h4>Conservation status</h4><p>${esc((status.status_name || status.status || "").replace(/^\w/, c => c.toUpperCase()))}${threatened ? '<span class="tag threat">Of concern</span>' : ""} <span class="meta">(${esc(status.authority || status.place?.name || "")})</span></p></div>` : ""}
     ${!idKey && !facts.length ? `<p class="meta">No summary is available for this species yet.</p>` : ""}
+    ${wiki ? spMore.html : ""}
     <p class="meta" style="margin-top:10px">${s.count.toLocaleString()} sightings within ${s.wide || radius} km; the orange dots on the map show where.</p>
     <div class="links">
       <a href="https://www.inaturalist.org/taxa/${s.id}" target="_blank" rel="noopener">iNaturalist</a>
       ${wiki ? `<a href="${wikiLink(wiki.title)}" target="_blank" rel="noopener">Wikipedia</a>` : ""}
     </div>
     <p class="note">Text shortened from Wikipedia. Photos from iNaturalist, credited to each photographer.</p>`;
+  // More: the rest of the article (what wasn't shown above), section by section.
+  if(wiki) wireMore(spMore.id, async () => {
+    const shown = new Set([idKey, habitatKey, behaviourKey].filter(Boolean));
+    const extra = [idKey, habitatKey].filter(Boolean).map(k => [k, sentenceList(secs[k]).slice(k === idKey ? 4 : 2, (k === idKey ? 4 : 2) + 5)]).filter(([, x]) => x.length)
+      .map(([k, x]) => `<div class="card"><h4>${esc(cap(k))} (continued)</h4><p>${esc(x.join(" "))}</p></div>`).join("");
+    return extra + sectionCards(secs, shown, {skipIntro: 4, maxSecs: 6});
+  });
 }
 
 // Places of interest: markers on the map and a list, nearest first.
@@ -633,16 +729,23 @@ async function renderPlace(p){
   const extra = Object.keys(secs).filter(k => PLACE_SECTIONS.test(k)).map(k => [k, sentenceList(secs[k]).slice(0, 4)]).filter(([, s]) => s.length).slice(0, 2);
   // The closest other places, to hop to next.
   const others = (place.pois || []).filter(o => o !== p).map(o => ({o, d: km(p.lat, p.lon, o.lat, o.lon)})).sort((a, b) => a.d - b.d).slice(0, 4);
+  const plMore = moreBtn();
   $("pinfo").innerHTML = `${img ? `<div class="photo"><img src="${esc(img)}" alt="${esc(p.title)}"></div><div class="credit">Image from Wikipedia</div>` : ""}
     ${summary.length ? `<div class="card"><h4>About</h4><ul class="facts">${summary.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : `<p class="meta">Wikipedia has no summary for this place.</p>`}
     ${hist.length ? `<div class="card"><h4>History</h4><ul class="facts">${hist.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
     ${extra.map(([k, s]) => `<div class="card"><h4>${esc(k.replace(/^\w/, c => c.toUpperCase()))}</h4><ul class="facts">${s.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}
+    ${w ? plMore.html : ""}
     ${others.length ? `<h3>Close by</h3>${others.map(({o, d}) => `<button type="button" class="row place" data-t="${esc(o.title)}">
         ${o.thumb ? `<img src="${esc(o.thumb)}" alt="" loading="lazy">` : '<span class="ph" aria-hidden="true"></span>'}
         <span><span class="nm">${esc(o.title.replace(/, Victoria$/, ""))}</span>${o.desc ? `<div class="sub">${esc(o.desc)}</div>` : ""}<div class="sub">${away(d)} from here</div></span></button>`).join("")}` : ""}
     <div class="links"><a href="${wikiLink(p.title)}" target="_blank" rel="noopener">Read on Wikipedia</a>
       <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Directions</a></div>`;
   $("pinfo").querySelectorAll("[data-t]").forEach(b => b.onclick = () => { poiDetail = place.pois.find(o => o.title === b.dataset.t); $("scroll").scrollTop = 0; render(); });
+  if(w) wireMore(plMore.id, async () => {
+    const shown = new Set([histKey, ...extra.map(([k]) => k)].filter(Boolean));
+    const histMore = histKey ? sentenceList(secs[histKey]).slice(7, 15) : [];
+    return (histMore.length ? `<div class="card"><h4>History (continued)</h4><p>${esc(histMore.join(" "))}</p></div>` : "") + sectionCards(secs, shown, {skipIntro: 8, maxSecs: 5});
+  });
 }
 
 // A short list of nearby Wikipedia places whose title or description matches, for the History and Geology tabs.
@@ -663,33 +766,42 @@ async function nearbyMatches(re, boxId, heading, at, onTab){
 
 async function renderHistory(){
   const r = place.region, body = $("body"), at = place;
+  const hm = (HISTORY[r.id] || []).map(() => moreBtn());
   body.innerHTML = `<h3>History of the ${esc(r.name)} area</h3>
-    <ol class="timeline">${(HISTORY[r.id] || []).map(([h, p]) => `<li><h4>${esc(h)}</h4><p>${esc(p)}</p></li>`).join("")}</ol>
+    <ol class="timeline">${(HISTORY[r.id] || []).map(([h, p], i) => `<li><h4>${esc(h)}</h4><p>${esc(p)}</p>${hm[i].html}</li>`).join("")}</ol>
     <div id="townHist"></div>
     <div id="histPlaces"></div>
     <p class="note">A general summary for the wider region. Traditional Owner groups are named as recognised in Victoria; their Country does not follow modern boundaries.</p>`;
   nearbyMatches(/heritage|historic|museum|fort\b|lighthouse|light station|lightstation|church|cathedral|homestead|memorial|monument|shipwreck|wreck|\(ship\)|mine\b|mining|gold|mission|cemetery|courthouse|post office|hotel|mill\b|railway station|pier|jetty|built in|\b1[89]\d\d\b/i,
     "histPlaces", "Historic places nearby", at, "history");
+  // More on each period: Wikipedia summaries of the places, people and events it names.
+  (HISTORY[r.id] || []).forEach(([h, p], i) => wireMore(hm[i].id, () => relatedCards(p, [r.name])));
   if(!place.town) return;   // filled in when the town lookup finishes
   const w = await getWiki(place.town.title).catch(() => null);
   if(at !== place || tab !== "history" || !w) return;
   const key = Object.keys(w.secs).find(k => /^history/.test(k));
   const lines = key ? sentenceList(w.secs[key]).slice(0, 8) : sentenceList(w.secs.intro).slice(0, 3);
+  const tm = moreBtn();
   if(lines.length) $("townHist").innerHTML = `<div class="card"><h4>${esc(place.town.name)}</h4><ul class="facts">${lines.map(s => `<li>${esc(s)}</li>`).join("")}</ul>
+    ${key ? tm.html : ""}
     <div class="links" style="margin-top:6px"><a href="${wikiLink(w.title)}" target="_blank" rel="noopener">More on Wikipedia</a></div></div>`;
+  if(key) wireMore(tm.id, async () => { const rest = sentenceList(w.secs[key]).slice(8, 24); return rest.length ? `<ul class="facts">${rest.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""; });
 }
 
 function renderGeology(){
   const r = place.region, at = place;
+  const gm = r.geology.map(() => moreBtn()), sm = moreBtn();
   $("body").innerHTML = `<h3>How the ${esc(r.name)} landscape formed</h3>
     <div class="forces" aria-label="What shaped this land">${r.forces.map(f => `<span>${esc(f)}</span>`).join("")}</div>
-    ${r.geology.map(p => `<p>${esc(p)}</p>`).join("")}
-    ${SEE[r.id] ? `<div class="card"><h4>Where to see it</h4><ul class="facts">${SEE[r.id].map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
+    ${r.geology.map((p, i) => `<div class="card"><p>${esc(p)}</p>${gm[i].html}</div>`).join("")}
+    ${SEE[r.id] ? `<div class="card"><h4>Where to see it</h4><ul class="facts">${SEE[r.id].map(s => `<li>${esc(s)}</li>`).join("")}</ul>${sm.html}</div>` : ""}
     <div id="geoPlaces"></div>
     <div class="links"><a href="https://earthresources.vic.gov.au/geology-exploration/maps-reports-data/geovic" target="_blank" rel="noopener">GeoVic geology maps</a></div>
     <p class="note">A general summary for the wider region; local rocks can differ.</p>`;
   nearbyMatches(/\b(mount|mt|mountains?|hills?|peak|range|cape|point|headland|bluff|cliffs?|falls|gorge|caves?|crater|volcano|maar|lakes?|lagoon|island|reef|beach|bay|inlet|river|creek|rocks?|national park|geolog\w*)\b/i,
     "geoPlaces", "Landforms nearby", at, "geology");
+  r.geology.forEach((p, i) => wireMore(gm[i].id, () => relatedCards(p, [r.name])));
+  if(SEE[r.id]) wireMore(sm.id, () => relatedCards(SEE[r.id].join(" "), [r.name], 4));
 }
 
 // Start where you left off, or empty.
