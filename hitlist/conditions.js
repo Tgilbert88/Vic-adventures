@@ -36,6 +36,9 @@ const avg = v => v.reduce((x, y) => x + y, 0) / v.length;
 const grade = (v, good, fair) => v <= good ? "good" : v <= fair ? "fair" : "poor";   // lower is better
 const mm = v => v < 0.05 ? "none" : v.toFixed(1) + " mm";
 
+// Wind in words. Light and Low match the limits used for the ratings (10 and 15 km/h).
+const windWord = w => w <= 5 ? "Calm" : w <= 10 ? "Light wind" : w <= 15 ? "Low wind" : w <= 25 ? "Breezy" : w <= 35 ? "Windy" : w <= 60 ? "Strong wind" : "Gale-force wind";
+
 const RULES = {
   dry(c, a){
     const after = a.ideal.after || 0, one = (label, s, e) => { const v = total(c.H, "precipitation", s, e); return {label, r:grade(v, 0.2, 1), txt:mm(v)}; };
@@ -56,7 +59,7 @@ const RULES = {
   },
   calm(c){
     const w = Math.max(...span(c.H, "wind_speed_10m", c.s, c.e)), g = Math.max(...span(c.H, "wind_gusts_10m", c.s, c.e));
-    return [{label:"Low wind", r: w <= 15 && g <= 45 ? "good" : w <= 35 && g <= 65 ? "fair" : "poor", txt:`up to ${Math.round(w)} km/h, gusts ${Math.round(g)}`}];
+    return [{label:windWord(w) + (g > 65 ? ", strong gusts" : g > 45 ? ", gusty" : ""), r: w <= 15 && g <= 45 ? "good" : w <= 35 && g <= 65 ? "fair" : "poor", txt:`${Math.round(w)} km/h, gusts ${Math.round(g)}`}];
   },
   warm(c, a){
     const t = Math.max(...span(c.H, "temperature_2m", c.d0, c.d0 + 23));   // the day's top, even if it has passed
@@ -81,8 +84,8 @@ const RULES = {
     const w = span(c.H, "wind_speed_10m", s, e), d = span(c.H, "wind_direction_10m", s, e);
     const north = i => angle(d[i], 0) <= 67.5, ok = w.filter((x, i) => north(i) || x <= 10).length / w.length;
     const n = w.filter((x, i) => north(i)).length / w.length, m = Math.round(w.length / 2);
-    return [{label:"Northerly or light wind, 6 pm to 6 am", r:grade(-ok, -0.85, -0.6),
-      txt:`${n >= 0.5 ? "mostly northerly" : `mostly ${compass(d[m])}`}, ${Math.round(Math.min(...w))} to ${Math.round(Math.max(...w))} km/h`}];
+    return [{label:`${windWord([...w].sort((x, y) => x - y)[Math.floor(w.length * 0.8)])}, ${n >= 0.5 ? "mostly northerly" : `mostly from the ${compass(d[m])}`}, 6 pm to 6 am`, r:grade(-ok, -0.85, -0.6),
+      txt:`${Math.round(Math.min(...w))} to ${Math.round(Math.max(...w))} km/h`}];
   },
   river(c, a){
     if(!c.today) return [{label:"River level", r:null, txt:"no forecast, check on the day"}];
