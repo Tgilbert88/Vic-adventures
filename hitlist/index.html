@@ -171,7 +171,7 @@ function render(){
       : `<button type="button" class="chip" data-t="${t}" aria-pressed="${filter === t}"><i style="background:${(TYPES[t] || TYPES.other).color}"></i>${esc((TYPES[t] || TYPES.other).label)}</button>`).join("")}</div>` +
     list.map(({a, d}) => `<div class="row act${done.has(a.id) ? " done" : ""}" data-id="${a.id}" role="button" tabindex="0">
         <span class="ico" style="background:${typeOf(a).color}" aria-hidden="true">${initial(a)}</span>
-        <span><span class="nm">${esc(a.name)}</span><div class="sub">${esc(a.place)}${d != null ? ` · ${Math.round(d)} km` : ""}</div>${a.now ? `<div class="sub"><span class="cond">${dot(a.now, 9)}${CLBL[a.now]} today</span></div>` : ""}</span>
+        <span><span class="nm">${esc(a.name)}</span><div class="sub">${esc(a.place)}${d != null ? ` · ${Math.round(d)} km` : ""}</div>${a.now ? `<div class="sub"><span class="cond">${dot(a.now, 9)}${CLBL[a.now]} today</span>${a.weekend ? ` &nbsp;<span class="cond">${dot(a.weekend, 9)}${CLBL[a.weekend]} weekend</span>` : ""}</div>` : ""}</span>
         <button type="button" class="tick" data-tick="${a.id}" aria-pressed="${done.has(a.id)}" aria-label="${done.has(a.id) ? "Done: tap to untick" : "Tick off"} ${esc(a.name)}">✓</button>
       </div>`).join("") +
     `<p class="note">Tap an activity to zoom to it and see how today compares with its ideal conditions. Tick it off when you've done it; ticks are saved on this device.</p>`;
@@ -213,7 +213,7 @@ function renderAct(a){
 showState(false); zoomClass();
 render();
 // Today's rating for each activity, shown in the list once it arrives.
-Promise.allSettled(ACTIVITIES.map(async a => { if(a.ideal) a.now = (await conditions(a))[0].r; else if(kindOf(a) !== "hike") await wxHTML(a); }))
+Promise.allSettled(ACTIVITIES.map(async a => { if(a.ideal){ const d = await conditions(a); a.now = d[0].r; a.weekend = twoDays(d).weekend.r; } else if(kindOf(a) !== "hike") await wxHTML(a); }))
   .then(() => { if(!detail) render(); });
 </script>
 </body>

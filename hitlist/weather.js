@@ -97,9 +97,9 @@ async function wxDive(a){
   const sref = a.ocean ? SN_REFS[ref[0].k] : SN_REFS[2];   // sheltered water: swell comes in through the Heads
   const tref = SN_REFS.map((r, k) => ({k, d:near(a, r)})).sort((x, y) => x.d - y.d)[0].k;
   const [w, m, t] = await Promise.all([
-    wxGet(`https://api.open-meteo.com/v1/forecast?latitude=${a.lat}&longitude=${a.lon}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=sunrise,sunset&past_days=2&forecast_days=4&timezone=${WX_TZ}`),
-    wxGet(`https://marine-api.open-meteo.com/v1/marine?latitude=${sref.lat}&longitude=${sref.lon}&hourly=swell_wave_height,swell_wave_direction,swell_wave_period&past_days=2&forecast_days=4&timezone=${WX_TZ}`),
-    wxGet(`https://marine-api.open-meteo.com/v1/marine?latitude=${SN_REFS[tref].lat}&longitude=${SN_REFS[tref].lon}&hourly=sea_level_height_msl&past_days=2&forecast_days=4&timezone=${WX_TZ}`),
+    wxGet(`https://api.open-meteo.com/v1/forecast?latitude=${a.lat}&longitude=${a.lon}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=sunrise,sunset&past_days=2&forecast_days=8&timezone=${WX_TZ}`),
+    wxGet(`https://marine-api.open-meteo.com/v1/marine?latitude=${sref.lat}&longitude=${sref.lon}&hourly=swell_wave_height,swell_wave_direction,swell_wave_period&past_days=2&forecast_days=8&timezone=${WX_TZ}`),
+    wxGet(`https://marine-api.open-meteo.com/v1/marine?latitude=${SN_REFS[tref].lat}&longitude=${SN_REFS[tref].lon}&hourly=sea_level_height_msl&past_days=2&forecast_days=8&timezone=${WX_TZ}`),
   ]);
   const H = w.hourly, M = m.hourly, Z = t.hourly.sea_level_height_msl, P = 48;
   const at = i => diveRate(a, H.wind_speed_10m[i], H.wind_direction_10m[i], M.swell_wave_height[i], M.swell_wave_direction[i]);
@@ -117,9 +117,9 @@ async function wxDive(a){
     for(const k of [i-1, i, i+1]) if(turn(k)) return Z[k] > Z[k-1] ? "high tide" : "low tide"; return Z[i+1] > Z[i] ? "incoming tide" : "outgoing tide"; };
   const RANK = {good:0, fair:1, poor:2}, LBL = {good:"Good", fair:"Marginal", poor:"Poor"};
   // Each day: the best daylight window (7 am to 6 pm) and the conditions in it.
-  const days = [0, 1, 2, 3].map(d => {
+  const days = [0, 1, 2, 3, 4, 5, 6, 7].map(d => {
     const base = P + d * 24, hrs = [];
-    for(let h = 7; h <= 18; h++){ const e = at(base + h); if(e) hrs.push({h, e}); }
+    for(let h = d ? 7 : Math.min(18, Math.max(7, now - P)); h <= 18; h++){ const e = at(base + h); if(e) hrs.push({h, e}); }
     if(!hrs.length) return null;
     const best = Math.min(...hrs.map(x => RANK[x.e.r]));
     const run = hrs.filter(x => RANK[x.e.r] === best);
@@ -127,12 +127,14 @@ async function wxDive(a){
     const fmt = h => h === 12 ? "12 pm" : h > 12 ? (h - 12) + " pm" : h + " am";
     return {t:H.time[base].slice(0, 10), r:Object.keys(RANK)[best], from:fmt(run[0].h), to:fmt(run[run.length - 1].h + 1), e:mid.e, tide:tide(base + mid.h)};
   }).filter(Boolean);
-  const today = days[0]; a.now = today.r;   // for the dot in the list
+  const today = days[0]; a.now = today.r;   // for the dots in the list
+  const ahead = days.map(x => ({date:x.t, r:x.r})); a.weekend = twoDays(ahead).weekend.r;
   const head = x => `${x.e.W < 5 ? "Calm" : x.e.W < 15 ? "Light" : x.e.W < 25 ? "Moderate" : x.e.W < 40 ? "Fresh" : "Strong"} ${compass(x.e.Dir)} wind ${Math.round(x.e.W)} km/h, ${x.e.sea < 0.2 ? "flat water" : x.e.sea < SN.seaGood ? "small chop" : x.e.sea <= 1 ? "choppy" : "rough"} (${x.e.sea.toFixed(1)} m)${x.tide ? ", " + x.tide : ""}`;
   return `<div class="card verdict">${dot(today.r, 18)}<div><b>${LBL[today.r]} today, ${today.from} to ${today.to}</b><div class="meta">${head(today)}</div></div></div>
+    ${lookAhead(ahead)}
     <div class="card"><h4>Past 48 hours</h4><p>${strength[0].toUpperCase() + strength.slice(1)} winds, average sea ${seaMean.toFixed(1)} m: <b>${visTxt}</b>.</p></div>
     <div class="card"><h4>4-day outlook</h4><table class="fc"><thead><tr><th>Day</th><th>Best window</th><th>Conditions</th></tr></thead><tbody>
-    ${days.map((x, i) => `<tr><td>${dot(x.r, 10)}<b>${wxDay(x.t, i)}</b><div class="meta">${LBL[x.r]}</div></td><td>${x.from}–${x.to}</td><td>${head(x)}</td></tr>`).join("")}
+    ${days.slice(0, 4).map((x, i) => `<tr><td>${dot(x.r, 10)}<b>${wxDay(x.t, i)}</b><div class="meta">${LBL[x.r]}</div></td><td>${x.from}–${x.to}</td><td>${head(x)}</td></tr>`).join("")}
     </tbody></table><p class="meta" style="margin-top:6px">Same rules as the Snorkelling tab: Good needs sea under ${SN.seaGood} m and a light wind; over ${SN.onPoor} km/h${a.face == null ? " in open water" : " onshore"} or sea over ${SN.seaPoor} m is Poor. Wind chop is worked out from how much open water the wind blows across.</p></div>`;
 }
 

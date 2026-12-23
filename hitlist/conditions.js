@@ -9,7 +9,8 @@
 //   steady     that gauge hasn't moved much in the last 24 h
 // "The day" is 8 am to 6 pm (from now, if it's today). Weather is Open-Meteo's hourly forecast for the spot.
 "use strict";
-const CPAST = 7, CDAYS = 4, CNEXT = 6;     // a week back for snow and cold; two spare days ahead for "next 48 hours"
+const CPAST = 7, CDAYS = 8, CNEXT = 10;    // a week back for snow and cold; 8 days always reaches the next full weekend,
+const CSHOW = 4;                           // plus two spare for "next 48 hours". The day buttons show the first 4.
 const CLBL = {good:"Good", fair:"Marginal", poor:"Not ideal"}, CRANK = {good:0, fair:1, poor:2};
 const RATED = ACTIVITIES.filter(a => a.ideal && a.ideal.rules);
 const melbHour = () => { const p = new Intl.DateTimeFormat("en-GB", {timeZone:"Australia/Melbourne", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).format(new Date()).split(":"); return +p[0] + p[1] / 60; };
@@ -90,7 +91,7 @@ const RULES = {
   },
 };
 
-// [{date, r, checks}] for today and the next three days. r is null when nothing could be checked.
+// [{date, r, checks}] for today and the next seven days. r is null when nothing could be checked.
 async function conditions(a){
   const rules = a.ideal.rules, wantsRiver = rules.includes("river") || rules.includes("steady");
   const [all, river] = await Promise.all([condData(), wantsRiver ? riverData().catch(() => () => ({})) : null]);
@@ -99,22 +100,48 @@ async function conditions(a){
   return [...Array(CDAYS)].map((_, d) => {
     const d0 = base + d * 24, today = d === 0, e0 = d0 + 18;
     const s = today ? Math.max(d0 + 8, now) : d0 + 8, c = {H, d0, today, now, s, e:Math.max(e0, s + 1), river, stale};
-    const checks = rules.flatMap(k => RULES[k](c, a)), rated = checks.filter(x => x.r);
+    const checks = rules.flatMap(k => RULES[k](c, a).map(x => ({...x, k}))), rated = checks.filter(x => x.r);
     return {date:H.time[d0].slice(0, 10), checks, r: rated.length ? rated.reduce((w, x) => CRANK[x.r] > CRANK[w] ? x.r : w, "good") : null};
   });
 }
 const condDay = (x, i) => i === 0 ? "today" : new Date(x.date + "T12:00").toLocaleDateString("en-AU", {weekday:"long"});
+
+// ---------- 2-day look ahead ----------
+// Two days in a row rate as the worse of the two. Shows the next 2 days, the weekend, and the first good pair.
+const HELD = {dry:"rain", clear:"cloud or storms", calm:"wind", warm:"too cool", snowed:"no fresh snow", wintry:"not cold enough", frozen:"not cold enough", seabreeze:"wind", river:"river level", steady:"river changing"};
+const dayShort = d => new Date(d + "T12:00").toLocaleDateString("en-AU", {weekday:"short", day:"numeric"});
+function pairOf(days, i){
+  const p = days.slice(i, i + 2); if(p.length < 2 || p.some(x => !x.r)) return {r:null, days:p};
+  const r = p.reduce((w, x) => CRANK[x.r] > CRANK[w] ? x.r : w, "good");
+  const why = r === "good" ? [] : [...new Set(p.flatMap(x => (x.checks || []).filter(k => k.r === r).map(k => HELD[k.k])))];
+  return {r, why, days:p};
+}
+function twoDays(days){
+  const sat = days.findIndex(x => new Date(x.date + "T12:00").getDay() === 6);
+  const good = days.findIndex((_, i) => pairOf(days, i).r === "good");
+  return {next:pairOf(days, 0), weekend: sat >= 0 ? pairOf(days, sat) : {r:null, days:[]}, best: good >= 0 ? pairOf(days, good) : null};
+}
+function lookAhead(days){
+  const t = twoDays(days), known = days.some((_, i) => pairOf(days, i).r);
+  const dates = p => p.days.length === 2 ? `${dayShort(p.days[0].date)} – ${dayShort(p.days[1].date)}` : "";
+  const row = (name, p) => `<li>${dot(p.r, 12)}<span>${name}<div class="meta">${dates(p)}${p.why && p.why.length ? " · " + p.why.join(", ") : ""}</div></span><b>${p.r ? CLBL[p.r] : "Can't forecast"}</b></li>`;
+  return `<div class="card"><h4>Ideal conditions: 2-day look ahead</h4><ul class="checks">${row("Next 2 days", t.next)}${row("Weekend", t.weekend)}</ul>
+    <p class="meta" style="margin-top:6px">${!known ? "The river level can only be rated today, so check again closer to the day."
+      : t.best ? `First good 2 days: <b>${dates(t.best)}</b>. Both days need to be good.`
+      : `No 2 good days in a row up to ${dayShort(days[days.length - 1].date)}.`}${known ? " Days further ahead are less certain." : ""}</p></div>`;
+}
 
 // Shows the rating in `el`: a verdict, a button per day, and each check for the day picked.
 async function showConditions(a, el, current){
   const days = await conditions(a); if(!current()) return;
   let pick = 0;
   const draw = () => {
-    const x = days[pick], good = days.map((y, i) => y.r === "good" ? condDay(y, i) : null).filter(Boolean);
+    const x = days[pick], show = days.slice(0, CSHOW), good = show.map((y, i) => y.r === "good" ? condDay(y, i) : null).filter(Boolean);
     el.innerHTML = `<div class="card"><div class="verdict">${dot(x.r, 18)}<div><b>${x.r ? CLBL[x.r] : "Can't rate"} ${condDay(x, pick).replace(/^(?!today)/, "on ")}</b>
-        <div class="meta">${good.length ? "Good: " + good.join(", ") : days.every(y => y.r) ? "No good day in the next 4 days" : "Later days can't be forecast"}</div></div></div>
-      <div class="cdays" role="group" aria-label="Day">${days.map((y, i) => `<button type="button" data-d="${i}" aria-pressed="${i === pick}">${dot(y.r, 9)}${wxDay(y.date, i)}</button>`).join("")}</div>
+        <div class="meta">${good.length ? "Good: " + good.join(", ") : show.every(y => y.r) ? "No good day in the next 4 days" : "Later days can't be forecast"}</div></div></div>
+      <div class="cdays" role="group" aria-label="Day">${show.map((y, i) => `<button type="button" data-d="${i}" aria-pressed="${i === pick}">${dot(y.r, 9)}${wxDay(y.date, i)}</button>`).join("")}</div>
       <ul class="checks">${x.checks.map(k => `<li>${dot(k.r, 10)}<span>${esc(k.label)}</span><b>${esc(k.txt)}</b></li>`).join("")}</ul></div>
+      ${lookAhead(days)}
       <div class="card"><h4>Ideal conditions</h4><p>${esc(a.ideal.text)}</p>${a.ideal.how ? `<p class="meta" style="margin-top:5px">${esc(a.ideal.how)}</p>` : ""}</div>`;
     el.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { pick = +b.dataset.d; draw(); });
   };
