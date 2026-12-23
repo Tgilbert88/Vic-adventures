@@ -93,14 +93,15 @@ const RULES = {
   },
 };
 
-// "Rain in the next 24 h" label for hiking, climbing, canyoning and winter climbing. Counted from now, whichever
+// Rain and temperature labels for the next 24 hours, for hiking, climbing, canyoning and winter climbing. Counted from now, whichever
 // day is picked. It's information only: the rating uses the rules above.
 const wantsRain = a => ["hike", "climb", "canyon"].includes(a.type) || a.icon === "ice-climb";
 function rainNext24(H, now){
   const v = total(H, "precipitation", now, now + 24), snow = total(H, "snowfall", now, now + 24);
-  return {r:grade(v, 0.2, 1), txt:mm(v) + (snow >= 0.5 ? `, including ${snow.toFixed(0)} cm of snow` : "")};
+  const t = span(H, "temperature_2m", now, now + 24), deg = x => Math.round(x) || 0;   // || 0 turns -0 into 0
+  return {r:grade(v, 0.2, 1), txt:mm(v) + (snow >= 0.5 ? `, including ${snow.toFixed(0)} cm of snow` : ""), temp:`${deg(Math.min(...t))}° to ${deg(Math.max(...t))}°C`};
 }
-const rainLabel = a => a.rain24 ? `<span class="rain24">${dot(a.rain24.r, 9)}Rain in the next 24 h: <b>${a.rain24.txt}</b></span>` : "";
+const rainLabel = a => a.rain24 ? `<span class="rain24">${dot(a.rain24.r, 9)}Rain in the next 24 h: <b>${a.rain24.txt}</b></span> <span class="rain24">Temperature: <b>${a.rain24.temp}</b></span>` : "";
 
 // [{date, r, checks}] for today and the next seven days. r is null when nothing could be checked.
 async function conditions(a){
