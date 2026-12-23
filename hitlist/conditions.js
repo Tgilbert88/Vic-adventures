@@ -3,7 +3,7 @@
 //   dry        no rain in the 24 h before, on the day, and (after:hours) for that long afterwards
 //   clear      clear skies and no storms            calm   low wind
 //   warm       day reaches this many °C             snowed fresh snow in the last week
-//   wintry     cold enough for winter conditions    frozen below freezing for the past week
+//   wintry     cold enough for snow and ice (May to September only)    frozen below freezing for the past week
 //   seabreeze  northerly, or light wind from any side, from 6 pm to 6 am
 //   river      river level in this Rivers tab gauge's "good" band
 //   steady     that gauge hasn't moved much in the last 24 h
@@ -59,6 +59,8 @@ const RULES = {
     return [{label:"Fresh snow in the last week", r:grade(-v, -5, -2), txt: v < 0.05 ? "none" : v.toFixed(0) + " cm"}];
   },
   wintry(c){
+    const month = +c.H.time[c.d0].slice(5, 7);
+    if(month >= 10 || month <= 4) return [];   // October to April: a fine summer day is good without snow or ice
     const t = avg(span(c.H, "temperature_2m", c.s - 72, c.s));
     return [{label:"Cold enough for snow and ice", r:grade(t, 0, 3), txt:`average ${t.toFixed(0)}°C over 3 days`.replace("-0°", "0°")}];
   },
