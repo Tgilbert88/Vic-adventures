@@ -43,8 +43,16 @@ const RULES = {
   },
   clear(c){
     const cloud = avg(span(c.H, "cloud_cover", c.s, c.e)), codes = span(c.H, "weather_code", c.s, c.e);
-    const storm = codes.some(x => x >= 95), fog = codes.filter(x => x === 45 || x === 48).length > 2;
-    return [{label:"Clear and stable", r: storm ? "poor" : fog ? "fair" : grade(cloud, 50, 80), txt: storm ? "thunderstorms about" : `${Math.round(cloud)}% cloud${fog ? ", fog" : ""}`}];
+    const storm = codes.some(x => x >= 95), fog = codes.filter(x => x === 45 || x === 48).length > codes.length / 4;
+    const wet = total(c.H, "precipitation", c.s, c.e), snow = total(c.H, "snowfall", c.s, c.e) >= 0.5;
+    const settled = total(c.H, "precipitation", c.s - 24, c.e + 24) < 0.2;   // dry the day before, on the day and the day after
+    const night = c.s >= c.d0 + 19;
+    // In words. Rain and storms come first, then fog, then how much of the sky is covered.
+    const sky = storm ? "Stormy" : snow ? "Snowy" : wet >= 5 ? "Rainy" : wet >= 0.2 ? "Unsettled, some rain" : fog ? "Foggy"
+      : cloud > 90 ? "Overcast" : cloud > 80 ? "Cloudy" : cloud > 50 ? "Partly cloudy"
+      : (night ? (cloud > 20 ? "Mostly clear" : "Clear") : cloud > 20 ? "Mostly sunny" : "Sunny") + (settled ? " and stable" : "");
+    const r = storm ? "poor" : grade(cloud, 50, 80);
+    return [{label:sky, r: r === "good" && (fog || wet >= 0.2) ? "fair" : r, txt:`${Math.round(cloud)}% cloud`}];
   },
   calm(c){
     const w = Math.max(...span(c.H, "wind_speed_10m", c.s, c.e)), g = Math.max(...span(c.H, "wind_gusts_10m", c.s, c.e));
