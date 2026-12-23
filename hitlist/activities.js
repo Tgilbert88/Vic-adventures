@@ -13,6 +13,8 @@
 // ideal (optional): your ideal conditions. text is shown on the page; rules are the checks that rate each day
 //   Good, Marginal or Not ideal. The rules are listed at the top of conditions.js, where you can also change
 //   the limits (such as how much wind counts as low).
+// icon (optional): a symbol from the icons folder (freedive, ice-climb, rock-climb), white on transparent.
+//   Diving and Climbing have theirs set below; anything without one shows its first letter.
 // state: "tas" or "nsw" (leave out for Victoria).
 const STATES = {
   vic: {label:"Victoria", bounds:[[-39.15, 141.0], [-34.0, 149.9]]},
@@ -22,13 +24,13 @@ const STATES = {
 const TYPES = {
   canyon:  {label:"Canyoning",   color:"#1f8a8a"},
   water:   {label:"On the water", color:"#1f6fd1"},
-  dive:    {label:"Diving",      color:"#0d3f8f"},
+  dive:    {label:"Diving",      color:"#0d3f8f", icon:"freedive"},
   snorkel: {label:"Snorkelling", color:"#0d7fa3"},
   bike:    {label:"Mountain biking", color:"#b5541c"},
   camp:    {label:"Camping",     color:"#2e8b3e"},
   hike:    {label:"Hiking",      color:"#8a6d1b"},
   snow:    {label:"Snow",        color:"#6a5acd"},
-  climb:   {label:"Climbing",    color:"#c0392b"},
+  climb:   {label:"Climbing",    color:"#c0392b", icon:"rock-climb"},
   other:   {label:"Other",       color:"#5f6d75"},
 };
 
@@ -54,7 +56,7 @@ const ACTIVITIES = [
   {name:"Backcountry skiing", place:"Mount Bogong, Cleve Cole Memorial Hut", type:"snow", lat:-36.7559, lon:147.3273, zoom:13,
    ideal:{text:"Clear, stable weather with recent snowfall.", rules:["snowed", "clear", "calm", "dry"],
      how:"Recent snowfall means 5 cm or more in the last week. Wind on the tops is often stronger than forecast. Check avalanche conditions too."}},
-  {name:"Winter climbing", place:"Mount Feathertop", type:"snow", lat:-36.8942, lon:147.1381, zoom:13,
+  {name:"Winter climbing", place:"Mount Feathertop", type:"snow", icon:"ice-climb", lat:-36.8942, lon:147.1381, zoom:13,
    ideal:{text:"Clear, stable weather. From May to September, also cold enough for snow and ice.", rules:["clear", "calm", "dry", "wintry"],
      how:"From October to April, a clear, dry day with low wind is rated good. Wind on the tops is often stronger than forecast."}},
   {name:"'Boogie till you puke', grade 21", place:"Mount Macedon, Camels Hump", type:"climb", lat:-37.3706, lon:144.5975, zoom:16,
@@ -71,7 +73,7 @@ const ACTIVITIES = [
    note:"The pin is at Whitewater Wall, near Coles Bay.",
    ideal:{text:"No rain in the 24 hours before, on the day, or in the next 24 hours.", rules:["dry"], after:24,
      how:"This doesn't check swell, so look at the sea before climbing near the water."}},
-  {name:"Ice climbing, Blue Lake", place:"Kosciuszko National Park, NSW", type:"snow", state:"nsw", lat:-36.4038, lon:148.3147, zoom:14,
+  {name:"Ice climbing, Blue Lake", place:"Kosciuszko National Park, NSW", type:"snow", icon:"ice-climb", state:"nsw", lat:-36.4038, lon:148.3147, zoom:14,
    ideal:{text:"A long period below freezing beforehand, snow in the last week, then stable with no snow or rain for the next 48 hours.",
      rules:["frozen", "snowed", "dry", "clear"], after:48,
      how:"Recent snow means 5 cm or more in the last week. Check the ice and avalanche conditions too."}},
