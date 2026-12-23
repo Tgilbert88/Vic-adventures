@@ -196,6 +196,7 @@ details.settings summary{cursor:pointer;font:600 14px var(--f-display);letter-sp
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../locate-leaflet.js"></script>
 <script src="../fire-control.js"></script>
+<script src="../tide.js"></script>
 <script src="sites.js"></script>
 <script src="guide.js"></script>
 <script>
@@ -378,12 +379,10 @@ function tideState(s, h){
   for(let i=h; i>=Math.max(1,h-8); i--) if(turn(i)){ prev = i; break; }
   for(let i=h+1; i<Math.min(z.length-1,h+9); i++) if(turn(i)){ next = i; break; }
   const isHigh = i => z[i] > z[i-1];
-  const fmt = i => fmtTime(DATA.time[i],{hour:"numeric"}).replace(" ","");
-  if(prev >= 0 && h - prev <= 1) return {word: isHigh(prev) ? "high tide" : "low tide", detail: `${isHigh(prev) ? "High" : "Low"} tide at ${fmt(prev)}`};
-  if(next >= 0 && next - h <= 1) return {word: isHigh(next) ? "high tide" : "low tide", detail: `${isHigh(next) ? "High" : "Low"} tide at ${fmt(next)}`};
+  if(prev >= 0 && h - prev <= 1) return {word: isHigh(prev) ? "high tide" : "low tide"};
+  if(next >= 0 && next - h <= 1) return {word: isHigh(next) ? "high tide" : "low tide"};
   const rising = z[Math.min(h+1,z.length-1)] > z[h];
-  return {word: rising ? "incoming tide" : "outgoing tide",
-    detail: `${rising ? "Incoming" : "Outgoing"} tide${next >= 0 ? `, ${isHigh(next) ? "high" : "low"} at ${fmt(next)}` : ""}`};
+  return {word: rising ? "incoming tide" : "outgoing tide"};
 }
 const RANK = {good:0, fair:1, poor:2};
 const isNight = h => { const day = Math.floor(h/24), sun = DATA.sun[day]; if(!sun) return false; const t = DATA.time[h]; return t < sun.rise || t > sun.set; };
@@ -392,7 +391,7 @@ const isNight = h => { const day = Math.floor(h/24), sun = DATA.sun[day]; if(!su
 async function load(){
   const lat = WKEYS.map(k=>k.split(",")[0]).join(","), lon = WKEYS.map(k=>k.split(",")[1]).join(",");
   const wURL = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&past_days=2&forecast_days=${DAYS}&timezone=${encodeURIComponent(TZ)}`;
-  const mURL = `https://marine-api.open-meteo.com/v1/marine?latitude=${REFS.map(r=>r.lat).join(",")}&longitude=${REFS.map(r=>r.lon).join(",")}&hourly=wave_height,swell_wave_height,swell_wave_direction,swell_wave_period,sea_level_height_msl&past_days=2&forecast_days=${DAYS}&timezone=${encodeURIComponent(TZ)}`;
+  const mURL = `https://marine-api.open-meteo.com/v1/marine?latitude=${REFS.map(r=>r.lat).join(",")}&longitude=${REFS.map(r=>r.lon).join(",")}&hourly=wave_height,swell_wave_height,swell_wave_direction,swell_wave_period,sea_level_height_msl&past_days=2&forecast_days=${DAYS+1}&timezone=${encodeURIComponent(TZ)}`;
   const sURL = `https://api.open-meteo.com/v1/forecast?latitude=-37.81&longitude=144.96&daily=sunrise,sunset&forecast_days=${DAYS}&timezone=${encodeURIComponent(TZ)}`;
   // Open-Meteo occasionally answers 503 or stops responding; give each try 20 s, then retry with a short back-off.
   const getJSON = async (u, tries=3) => {
@@ -414,7 +413,7 @@ async function load(){
   DATA = {
     time: cut(wa[0].hourly.time),
     wind: wa.map(x=>({spd:cut(x.hourly.wind_speed_10m), dir:cut(x.hourly.wind_direction_10m), gust:cut(x.hourly.wind_gusts_10m)})),
-    marine: ma.map(x=>({sw:cut(x.hourly.swell_wave_height), swd:cut(x.hourly.swell_wave_direction), swp:cut(x.hourly.swell_wave_period), wh:cut(x.hourly.wave_height), tide:cut(x.hourly.sea_level_height_msl)})),
+    marine: ma.map(x=>({sw:cut(x.hourly.swell_wave_height), swd:cut(x.hourly.swell_wave_direction), swp:cut(x.hourly.swell_wave_period), wh:cut(x.hourly.wave_height), tide:x.hourly.sea_level_height_msl.slice(P)})),
     hist: {P,
       wind: wa.map(x=>({spd:x.hourly.wind_speed_10m, dir:x.hourly.wind_direction_10m})),
       marine: ma.map(x=>({sw:x.hourly.swell_wave_height, swd:x.hourly.swell_wave_direction}))},
@@ -591,23 +590,26 @@ function heatHTML(s){
   return html + `</div><div class="heat-axis"><span></span><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span></div>`;
 }
 
+// The time being looked at, in hours since midnight today (to the minute when it's the current hour).
+const tideNow = () => hour === nowIdx ? hour + new Date().getMinutes()/60 : hour;
 function tideHTML(s){
   const tide = DATA.marine[s.tideRef].tide; if(!tide || tide.every(v=>v==null)) return "";
   const day = Math.floor(hour/24), seg = tide.slice(day*24, day*24+24);
   const vals = tide.filter(v=>v!=null), lo = Math.min(...vals), hi = Math.max(...vals);
-  const W = 340, H = 90, px = i=> 8 + i*(W-16)/23, py = v=> 10 + (hi-v)/(hi-lo||1)*(H-28);
+  const W = 340, H = 118, TOP = 34, px = i=> 8 + i*(W-16)/23, py = v=> TOP + (hi-v)/(hi-lo||1)*(H-TOP-30);
   const path = seg.map((v,i)=>v==null?"":`${i&&seg[i-1]!=null?"L":"M"}${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join("");
-  const turns = [];
-  seg.forEach((v,i)=>{ if(i>0 && i<23 && v!=null && seg[i-1]!=null && seg[i+1]!=null){
-    if(v>seg[i-1] && v>=seg[i+1]) turns.push({i,v,t:"High"}); if(v<seg[i-1] && v<=seg[i+1]) turns.push({i,v,t:"Low"}); }});
-  const cx = px(hour%24), cv = seg[hour%24];
+  const turns = tideTurns(tide).filter(x=>x.t >= day*24 && x.t <= day*24+23).map(x=>({i:x.t-day*24, v:x.v, t:x.high?"High":"Low", at:tideClock(x.t)}));
+  const cx = px(hour%24), cv = seg[hour%24], tx = Math.max(22, Math.min(W-22, cx));
   return `<h3>Tide · ${esc(REFS[s.tideRef].name)} (model)</h3>
   <div class="tide"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tide curve for the selected day">
-    ${[0,6,12,18].map(h=>`<line x1="${px(h)}" y1="6" x2="${px(h)}" y2="${H-16}" stroke="var(--line)" stroke-width="1"/><text x="${px(h)}" y="${H-3}" font-size="10" fill="var(--muted)" text-anchor="middle" font-family="var(--f-data)">${h===0?"12am":h===12?"12pm":h<12?h+"am":(h-12)+"pm"}</text>`).join("")}
+    ${[0,6,12,18].map(h=>`<line x1="${px(h)}" y1="${TOP-12}" x2="${px(h)}" y2="${H-16}" stroke="var(--line)" stroke-width="1"/><text x="${Math.max(16,px(h))}" y="${H-3}" font-size="10" fill="var(--muted)" text-anchor="middle" font-family="var(--f-data)">${h===0?"12am":h===12?"12pm":h<12?h+"am":(h-12)+"pm"}</text>`).join("")}
     <path d="${path} L${px(23)} ${H-16} L${px(0)} ${H-16}Z" fill="var(--accent)" fill-opacity=".15"/>
     <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>
-    ${turns.map(t=>`<text x="${px(t.i)}" y="${py(t.v)+(t.t==="High"?-4:12)}" font-size="10" fill="var(--fg)" text-anchor="middle" font-family="var(--f-data)">${t.t} ${t.i%12||12}${t.i<12?"am":"pm"}</text>`).join("")}
-    ${cv!=null?`<circle cx="${cx}" cy="${py(cv)}" r="4" fill="var(--fg)"/>`:""}
+    ${cv!=null?`<line x1="${cx}" y1="16" x2="${cx}" y2="${H-16}" stroke="var(--fg)" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <circle cx="${cx}" cy="${py(cv)}" r="5.5" fill="var(--fg)" stroke="#fff" stroke-width="2"/>
+      <rect x="${tx-21}" y="1" width="42" height="15" rx="7.5" fill="var(--fg)"/>
+      <text x="${tx}" y="12" font-size="10" font-weight="700" fill="var(--bg,#fff)" text-anchor="middle" font-family="var(--f-data)">${hour===nowIdx?"Now":tideClock(hour)}</text>`:""}
+    ${turns.map(t=>`<text x="${Math.max(32,Math.min(W-32,px(t.i)))}" y="${py(t.v)+(t.t==="High"?-9:17)}" font-size="10" fill="var(--fg)" stroke="var(--bg)" stroke-width="3" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" font-family="var(--f-data)">${t.t} ${t.at}</text>`).join("")}
   </svg></div>
   <div class="note" style="margin-top:4px">Modelled sea level, roughly ±30 min on turn times. For dive planning around the Rip, use the official Port Phillip Heads slack-water tables.</div>`;
 }
@@ -638,7 +640,7 @@ function renderSite(s){
       <div class="stat"><div class="k">Wind</div><div class="v">${Math.round(e.W)} km/h ${card(e.D)}</div><div class="s">gusts ${Math.round(e.G??e.W)} km/h · ${e.aspect}</div></div>
       ${swellStat}
       <div class="stat"><div class="k">Wind chop (est.)</div><div class="v">${e.wave.toFixed(1)} m</div><div class="s">${e.F>=99?"open ocean fetch":`${e.F.toFixed(e.F<1?1:0)} km of open water`}</div></div>
-      ${tideState(s,hour) ? `<div class="stat" style="grid-column:1/-1"><div class="k">Tide (model, ${esc(REFS[s.tideRef].name)})</div><div class="v" style="font-size:16px">${esc(tideState(s,hour).detail)}</div></div>` : ""}
+      ${(t => t ? `<div class="stat" style="grid-column:1/-1"><div class="k">Tide (model, ${esc(REFS[s.tideRef].name)})</div><div class="v" style="font-size:16px">Next: ${esc(t.next)}</div><div class="s">${esc(t.sub)}</div></div>` : "")(nextTide(DATA.marine[s.tideRef].tide, tideNow(), [DATA.sun[0].date]))}
       <div class="stat"><div class="k">Combined sea</div><div class="v">${e.sea.toFixed(1)} m</div><div class="s">good &lt; ${T.seaGood} m · poor &gt; ${T.seaPoor} m</div></div>
     </div>
     <h3>Next ${DAYS} days, hour by hour</h3>

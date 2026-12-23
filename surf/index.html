@@ -184,6 +184,7 @@ h3{font:600 14px var(--f-display);letter-spacing:.1em;text-transform:uppercase;c
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
 <script src="../fire-control.js"></script>
+<script src="../tide.js"></script>
 <script>
 "use strict";
 const DAYS = 4, HOURS = DAYS*24, STEP = 4, TZ = "Australia/Melbourne";
@@ -318,7 +319,7 @@ async function getJSON(u, tries=3){
 }
 async function load(){
   const tz = encodeURIComponent(TZ);
-  const mURL = `https://marine-api.open-meteo.com/v1/marine?latitude=${REFS.map(r=>r.lat).join(",")}&longitude=${REFS.map(r=>r.lon).join(",")}&hourly=wave_height,swell_wave_height,swell_wave_direction,swell_wave_period&forecast_days=${DAYS}&timezone=${tz}`;
+  const mURL = `https://marine-api.open-meteo.com/v1/marine?latitude=${REFS.map(r=>r.lat).join(",")}&longitude=${REFS.map(r=>r.lon).join(",")}&hourly=wave_height,swell_wave_height,swell_wave_direction,swell_wave_period,sea_level_height_msl&forecast_days=${DAYS+1}&timezone=${tz}`;
   const wURL = `https://api.open-meteo.com/v1/forecast?latitude=${SPOTS.map(s=>s.lat).join(",")}&longitude=${SPOTS.map(s=>s.lon).join(",")}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&forecast_days=${DAYS}&timezone=${tz}`;
   const sURL = `https://api.open-meteo.com/v1/forecast?latitude=-38.37&longitude=144.28&daily=sunrise,sunset&forecast_days=${DAYS}&timezone=${tz}`;
   // Swell comes from the marine server, which is reliable. If the wind server is down, carry on with swell only.
@@ -327,7 +328,7 @@ async function load(){
   const time = ma[0].hourly.time.slice(0, HOURS);
   DATA = {
     time,
-    marine: ma.map(x=>({sw:x.hourly.swell_wave_height, swd:x.hourly.swell_wave_direction, swp:x.hourly.swell_wave_period, wh:x.hourly.wave_height})),
+    marine: ma.map(x=>({sw:x.hourly.swell_wave_height, swd:x.hourly.swell_wave_direction, swp:x.hourly.swell_wave_period, wh:x.hourly.wave_height, tide:x.hourly.sea_level_height_msl})),
     wind: wa ? wa.map(x=>({spd:x.hourly.wind_speed_10m, dir:x.hourly.wind_direction_10m, gust:x.hourly.wind_gusts_10m})) : null,
     sun: sun ? sun.daily.time.map((d,i)=>({date:d, rise:sun.daily.sunrise[i], set:sun.daily.sunset[i]}))
              : [...Array(DAYS)].map((_,i)=>({date:time[i*24].slice(0,10), rise:time[i*24].slice(0,10)+"T06:00", set:time[i*24].slice(0,10)+"T20:30"})),
@@ -705,6 +706,8 @@ function heatHTML(s){
   return html + `</div><div class="heat-axis"><span></span><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span></div>`;
 }
 
+// The time being looked at, in hours since midnight today (to the minute when it's the current hour).
+const tideNow = () => hour === nowIdx ? hour + new Date().getMinutes()/60 : hour;
 function renderSpot(s){
   const e = evaluate(s, hour), p = document.getElementById("panel");
   if(!e){ p.innerHTML = `<button class="back" type="button">← All breaks</button><h2>${esc(s.name)}</h2><p>No swell data for this time.</p>`; p.querySelector(".back").onclick = back; return; }
@@ -721,6 +724,7 @@ function renderSpot(s){
       <div class="stat"><div class="k">Wave height offshore</div><div class="v">${(e.wh ?? e.sw).toFixed(1)} m</div><div class="s">swell plus wind waves</div></div>
       <div class="stat"><div class="k">Swell</div><div class="v">${e.sw.toFixed(1)} m · ${Math.round(e.swp)} s</div><div class="s">from ${card(e.swd)} (${Math.round(e.swd)}°)</div></div>
       <div class="stat"><div class="k">Wind</div><div class="v">${e.spd != null ? `${Math.round(e.spd)} km/h ${card(e.dir)}` : "n/a"}</div><div class="s">${e.spd != null ? `${esc(e.windKind)}, gusts ${Math.round(e.gust)}` : "wind forecast unavailable"}</div></div>
+      ${(t => t ? `<div class="stat" style="grid-column:1/-1"><div class="k">Tide (model, ${esc(REFS[s.ref].name)})</div><div class="v" style="font-size:16px">Next: ${esc(t.next)}</div><div class="s">${esc(t.sub)}</div></div>` : "")(nextTide(DATA.marine[s.ref].tide, tideNow(), [DATA.sun[0].date]))}
     </div>
     <h3>Next 4 days</h3>
     ${heatHTML(s)}
@@ -729,7 +733,7 @@ function renderSpot(s){
       <a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}" target="_blank" rel="noopener">Directions</a>
       <a href="https://www.google.com/maps/@?api=1&map_action=map&center=${s.lat},${s.lon}&zoom=16&basemap=satellite" target="_blank" rel="noopener">Google satellite</a>
     </div>
-    <p class="note">Surf size is an estimate from offshore swell and the break's exposure. Check the surf and any warnings on arrival, and swim between the flags at patrolled beaches.</p>`;
+    <p class="note">Surf size is an estimate from offshore swell and the break's exposure. Tide times are modelled, roughly ±30 min. Check the surf and any warnings on arrival, and swim between the flags at patrolled beaches.</p>`;
   p.querySelector(".back").onclick = back;
   p.querySelectorAll(".cell").forEach(c=>c.onclick=()=>{ stopPlay(); hour = +c.dataset.h; render(); });
 }

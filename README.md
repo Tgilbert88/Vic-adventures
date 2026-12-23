@@ -48,6 +48,7 @@ Forecasts and ratings are a guide only. Check official warnings at the [BoM](htt
 | `rivers/index.html`, `rivers/gauges.json`, `rivers/maps.js`, `rivers/levels.json` | Rivers app, gauges with their paddling levels, club river maps, and the latest readings |
 | `tools/fetch_rivers.py`, `.github/workflows/rivers.yml` | Reads the gauges every 30 minutes |
 | `hitlist/index.html`, `hitlist/activities.js`, `hitlist/weather.js` | Hit list app, your list of activities, and the weather for each |
+| `tide.js` | Next high or low tide, shared by the snorkelling and surfing tabs |
 | `fire-control.js` | Fire danger button on every map: the rating for the fire district in the middle of the map |
 | `ui/sheet.css`, `ui/sheet.js` | Full-screen map and bottom panel shared by Climbing and Hiking |
 | `tools/build_walks.py` | Rebuilds `hike/walks.json` from an Overpass download (instructions at the top of the file) |
