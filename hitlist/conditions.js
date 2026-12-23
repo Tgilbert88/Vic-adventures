@@ -93,12 +93,22 @@ const RULES = {
   },
 };
 
+// "Rain in the next 24 h" label for hiking, climbing, canyoning and winter climbing. Counted from now, whichever
+// day is picked. It's information only: the rating uses the rules above.
+const wantsRain = a => ["hike", "climb", "canyon"].includes(a.type) || a.icon === "ice-climb";
+function rainNext24(H, now){
+  const v = total(H, "precipitation", now, now + 24), snow = total(H, "snowfall", now, now + 24);
+  return {r:grade(v, 0.2, 1), txt:mm(v) + (snow >= 0.5 ? `, including ${snow.toFixed(0)} cm of snow` : "")};
+}
+const rainLabel = a => a.rain24 ? `<span class="rain24">${dot(a.rain24.r, 9)}Rain in the next 24 h: <b>${a.rain24.txt}</b></span>` : "";
+
 // [{date, r, checks}] for today and the next seven days. r is null when nothing could be checked.
 async function conditions(a){
   const rules = a.ideal.rules, wantsRiver = rules.includes("river") || rules.includes("steady");
   const [all, river] = await Promise.all([condData(), wantsRiver ? riverData().catch(() => () => ({})) : null]);
   const H = all.get(a.id), base = CPAST * 24, now = base + Math.floor(melbHour());
   const stale = t => !t || (Date.now() - new Date(t)) > 24 * 36e5;
+  a.rain24 = wantsRain(a) ? rainNext24(H, now) : null;
   return [...Array(CDAYS)].map((_, d) => {
     const d0 = base + d * 24, today = d === 0, e0 = d0 + 18;
     const s = today ? Math.max(d0 + 8, now) : d0 + 8, c = {H, d0, today, now, s, e:Math.max(e0, s + 1), river, stale};
@@ -141,6 +151,7 @@ async function showConditions(a, el, current){
     const x = days[pick], show = days.slice(0, CSHOW), good = show.map((y, i) => y.r === "good" ? condDay(y, i) : null).filter(Boolean);
     el.innerHTML = `<div class="card"><div class="verdict">${dot(x.r, 18)}<div><b>${x.r ? CLBL[x.r] : "Can't rate"} ${condDay(x, pick).replace(/^(?!today)/, "on ")}</b>
         <div class="meta">${good.length ? "Good: " + good.join(", ") : show.every(y => y.r) ? "No good day in the next 4 days" : "Later days can't be forecast"}</div></div></div>
+      ${a.rain24 ? `<div style="margin-top:9px">${rainLabel(a)}</div>` : ""}
       <div class="cdays" role="group" aria-label="Day">${show.map((y, i) => `<button type="button" data-d="${i}" aria-pressed="${i === pick}">${dot(y.r, 9)}${wxDay(y.date, i)}</button>`).join("")}</div>
       <ul class="checks">${x.checks.map(k => `<li>${dot(k.r, 10)}<span>${esc(k.label)}</span><b>${esc(k.txt)}</b></li>`).join("")}</ul></div>
       ${lookAhead(days)}
