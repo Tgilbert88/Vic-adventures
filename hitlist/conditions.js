@@ -48,7 +48,7 @@ const RULES = {
   },
   calm(c){
     const w = Math.max(...span(c.H, "wind_speed_10m", c.s, c.e)), g = Math.max(...span(c.H, "wind_gusts_10m", c.s, c.e));
-    return [{label:"Low wind", r: w <= 20 && g <= 45 ? "good" : w <= 35 && g <= 65 ? "fair" : "poor", txt:`up to ${Math.round(w)} km/h, gusts ${Math.round(g)}`}];
+    return [{label:"Low wind", r: w <= 15 && g <= 45 ? "good" : w <= 35 && g <= 65 ? "fair" : "poor", txt:`up to ${Math.round(w)} km/h, gusts ${Math.round(g)}`}];
   },
   warm(c, a){
     const t = Math.max(...span(c.H, "temperature_2m", c.d0, c.d0 + 23));   // the day's top, even if it has passed
@@ -56,7 +56,7 @@ const RULES = {
   },
   snowed(c){
     const v = total(c.H, "snowfall", c.s - 168, c.s);
-    return [{label:"Fresh snow in the last week", r:grade(-v, -10, -3), txt: v < 0.05 ? "none" : v.toFixed(0) + " cm"}];
+    return [{label:"Fresh snow in the last week", r:grade(-v, -5, -2), txt: v < 0.05 ? "none" : v.toFixed(0) + " cm"}];
   },
   wintry(c){
     const t = avg(span(c.H, "temperature_2m", c.s - 72, c.s));
@@ -69,7 +69,7 @@ const RULES = {
   seabreeze(c){
     const s = c.today ? Math.max(c.d0 + 18, c.now) : c.d0 + 18, e = Math.max(c.d0 + 30, s + 1);   // 6 pm to 6 am
     const w = span(c.H, "wind_speed_10m", s, e), d = span(c.H, "wind_direction_10m", s, e);
-    const north = i => angle(d[i], 0) <= 67.5, ok = w.filter((x, i) => north(i) || x <= 15).length / w.length;
+    const north = i => angle(d[i], 0) <= 67.5, ok = w.filter((x, i) => north(i) || x <= 10).length / w.length;
     const n = w.filter((x, i) => north(i)).length / w.length, m = Math.round(w.length / 2);
     return [{label:"Northerly or light wind, 6 pm to 6 am", r:grade(-ok, -0.85, -0.6),
       txt:`${n >= 0.5 ? "mostly northerly" : `mostly ${compass(d[m])}`}, ${Math.round(Math.min(...w))} to ${Math.round(Math.max(...w))} km/h`}];
