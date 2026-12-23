@@ -36,6 +36,16 @@ table.fc th{text-align:left;font-size:11px;color:var(--muted);text-transform:upp
 table.fc td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
 .verdict{display:flex;gap:10px;align-items:flex-start}
 .verdict b{font:900 17px/1.25 var(--f)}
+ul.checks{list-style:none;margin:9px 0 0;padding:0}
+ul.checks li{display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+ul.checks li i{margin:0!important;flex:none}
+ul.checks span{flex:1 1 150px}
+ul.checks b{font-weight:800}
+.cdays,.states{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:10px}
+.cdays button,.states button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 2px;font:800 13px var(--f);color:var(--ink);cursor:pointer}
+.states{margin:2px 0 8px}
+.cdays button[aria-pressed="true"],.states button[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff}
+.sub .cond{white-space:nowrap}
 .progress{height:8px;border-radius:99px;background:#e7e1d3;overflow:hidden;margin:4px 0 2px}
 .progress b{display:block;height:100%;background:#2e9d4a;border-radius:99px}
 </style>
@@ -68,6 +78,7 @@ table.fc td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
 <script src="../ui/sheet.js"></script>
 <script src="activities.js"></script>
 <script src="weather.js"></script>
+<script src="conditions.js"></script>
 <script src="../fire-control.js"></script>
 <script>
 "use strict";
@@ -84,7 +95,8 @@ let done = new Set();
 try { done = new Set(JSON.parse(localStorage.getItem("vo-hitlist-done") || "[]")); } catch(e) {}
 const saveDone = () => { try { localStorage.setItem("vo-hitlist-done", JSON.stringify([...done])); } catch(e) {} };
 
-let detail = null, from = null, filter = "all";
+let detail = null, from = null, filter = "all", state = "vic";
+const stateOf = a => STATES[a.state] ? a.state : "vic";
 
 // ---------- Map ----------
 const map = L.map("map", {zoomControl:false, minZoom:5, zoomSnap:0.25});
@@ -110,8 +122,8 @@ map.on("zoomend", zoomClass);
 // The visible map is the part above the panel (or beside it on wide screens).
 const pad = () => { const wide = innerWidth >= 820, sheetH = Math.min([118, innerHeight * 0.46, innerHeight * 0.46][size], innerHeight * 0.5);
   return {paddingTopLeft:[wide ? 450 : 16, 120], paddingBottomRight:[16, wide ? 16 : sheetH + 10]}; };
-function showVictoria(animate){ map.invalidateSize(); const p = pad(); p.paddingTopLeft[1] = innerWidth >= 820 ? 70 : 110; map.fitBounds([[-39.15, 141.0], [-34.0, 149.9]], {...p, animate}); }
-addEventListener("resize", () => { if(!detail) showVictoria(false); });
+function showState(animate){ map.invalidateSize(); const p = pad(); p.paddingTopLeft[1] = innerWidth >= 820 ? 70 : 110; map.fitBounds(STATES[state].bounds, {...p, animate}); }
+addEventListener("resize", () => { if(!detail) showState(false); });
 function zoomTo(a){
   const p = pad(), target = map.project([a.lat, a.lon], a.zoom || 14);
   // Shift the point so it lands in the middle of the visible part of the map.
@@ -140,7 +152,7 @@ $("search").onsubmit = e => {
 };
 
 // ---------- Panel ----------
-function open(a){ detail = a; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render(); zoomTo(a); }
+function open(a){ detail = a; state = stateOf(a); filter = "all"; $("scroll").scrollTop = 0; if(size === 0) setSize(1); render(); zoomTo(a); }
 function toggleDone(a){ done.has(a.id) ? done.delete(a.id) : done.add(a.id); saveDone(); render(); }
 
 function render(){
@@ -148,26 +160,28 @@ function render(){
   if(detail) return renderAct(detail);
   const n = ACTIVITIES.length, d = ACTIVITIES.filter(a => done.has(a.id)).length;
   $("head").innerHTML = `<div class="where"><b>My hit list</b><small>${d} of ${n} done${from ? " · nearest first" : ""}</small></div>`;
-  const types = [...new Set(ACTIVITIES.map(a => a.type))];
-  let list = ACTIVITIES.filter(a => filter === "all" || a.type === filter).map(a => ({a, d: from ? km(from[0], from[1], a.lat, a.lon) : null}));
+  const here = ACTIVITIES.filter(a => stateOf(a) === state), types = [...new Set(here.map(a => a.type))];
+  let list = here.filter(a => filter === "all" || a.type === filter).map(a => ({a, d: from ? km(from[0], from[1], a.lat, a.lon) : null}));
   if(from) list.sort((x, y) => x.d - y.d);
   // Still to do first, ticked-off ones at the end.
   list.sort((x, y) => done.has(x.a.id) - done.has(y.a.id));
-  $("body").innerHTML = `<div class="progress" aria-hidden="true"><b style="width:${n ? d / n * 100 : 0}%"></b></div>
+  $("body").innerHTML = `<div class="states" role="group" aria-label="State">${Object.entries(STATES).map(([k, s]) => `<button type="button" data-s="${k}" aria-pressed="${k === state}">${s.label}</button>`).join("")}</div>
+    <div class="progress" aria-hidden="true"><b style="width:${n ? d / n * 100 : 0}%"></b></div>
     <div class="key">${["all", ...types].map(t => t === "all" ? `<button type="button" class="chip" data-t="all" aria-pressed="${filter === "all"}">All</button>`
       : `<button type="button" class="chip" data-t="${t}" aria-pressed="${filter === t}"><i style="background:${(TYPES[t] || TYPES.other).color}"></i>${esc((TYPES[t] || TYPES.other).label)}</button>`).join("")}</div>` +
     list.map(({a, d}) => `<div class="row act${done.has(a.id) ? " done" : ""}" data-id="${a.id}" role="button" tabindex="0">
         <span class="ico" style="background:${typeOf(a).color}" aria-hidden="true">${initial(a)}</span>
-        <span><span class="nm">${esc(a.name)}</span><div class="sub">${esc(a.place)}${d != null ? ` · ${Math.round(d)} km` : ""}</div></span>
+        <span><span class="nm">${esc(a.name)}</span><div class="sub">${esc(a.place)}${d != null ? ` · ${Math.round(d)} km` : ""}</div>${a.now ? `<div class="sub"><span class="cond">${dot(a.now, 9)}${CLBL[a.now]} today</span></div>` : ""}</span>
         <button type="button" class="tick" data-tick="${a.id}" aria-pressed="${done.has(a.id)}" aria-label="${done.has(a.id) ? "Done: tap to untick" : "Tick off"} ${esc(a.name)}">✓</button>
       </div>`).join("") +
-    `<p class="note">Tap an activity to zoom to it. Tick it off when you've done it; ticks are saved on this device.</p>`;
+    `<p class="note">Tap an activity to zoom to it and see how today compares with its ideal conditions. Tick it off when you've done it; ticks are saved on this device.</p>`;
   $("body").querySelectorAll(".row.act").forEach(r => {
     const a = ACTIVITIES.find(x => x.id === r.dataset.id);
     r.onclick = e => { if(!e.target.closest(".tick")) open(a); };
     r.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); open(a); } };
   });
   $("body").querySelectorAll("[data-tick]").forEach(b => b.onclick = () => toggleDone(ACTIVITIES.find(x => x.id === b.dataset.tick)));
+  $("body").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { state = b.dataset.s; filter = "all"; render(); showState(true); });
   $("body").querySelectorAll(".chip").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
 }
 
@@ -178,6 +192,7 @@ function renderAct(a){
     <div class="dt">
       <div class="card"><p><span class="ico" style="background:${t.color};display:inline-grid;width:22px;height:22px;font-size:11px;vertical-align:-5px;margin-right:6px">${initial(a)}</span><b>${esc(t.label)}</b>${from ? ` · ${Math.round(km(from[0], from[1], a.lat, a.lon))} km from you` : ""}</p>
         ${a.note ? `<p style="margin-top:6px">${esc(a.note)}</p>` : ""}</div>
+      <div id="cond">${a.ideal ? `<div class="skeleton" style="height:120px"></div>` : ""}</div>
       <div id="wx"><div class="skeleton" style="height:90px"></div></div>
       <div class="btns">
         <button type="button" id="doneBtn" class="${isDone ? "" : "alt"}">${isDone ? "✓ Done" : "Tick off"}</button>
@@ -186,15 +201,20 @@ function renderAct(a){
       </div>
       <p class="note">${a.lat.toFixed(4)}, ${a.lon.toFixed(4)}</p>
     </div>`;
-  $("back").onclick = () => { detail = null; render(); showVictoria(true); };
+  $("back").onclick = () => { detail = null; render(); showState(true); };
   $("doneBtn").onclick = () => toggleDone(a);
+  if(a.ideal) showConditions(a, $("cond"), () => detail === a)
+    .catch(() => { if(detail === a) $("cond").innerHTML = `<p class="err">Couldn't check the conditions just now.</p>`; });
   wxHTML(a).then(h => { if(detail === a) $("wx").innerHTML = h; })
     .catch(() => { if(detail === a) $("wx").innerHTML = `<p class="err">Couldn't load the forecast just now.</p>`; });
 }
 
 // Start on the whole of Victoria.
-showVictoria(false); zoomClass();
+showState(false); zoomClass();
 render();
+// Today's rating for each activity, shown in the list once it arrives.
+Promise.allSettled(ACTIVITIES.map(async a => { if(a.ideal) a.now = (await conditions(a))[0].r; else if(kindOf(a) !== "hike") await wxHTML(a); }))
+  .then(() => { if(!detail) render(); });
 </script>
 </body>
 </html>

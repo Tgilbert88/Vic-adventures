@@ -1,0 +1,122 @@
+// Rates each activity against its own ideal conditions (the `ideal` line in activities.js).
+// ideal.rules lists the checks; the worst check decides the day: Good, Marginal or Not ideal.
+//   dry        no rain in the 24 h before, on the day, and (after:hours) for that long afterwards
+//   clear      clear skies and no storms            calm   low wind
+//   warm       day reaches this many °C             snowed fresh snow in the last week
+//   wintry     cold enough for winter conditions    frozen below freezing for the past week
+//   seabreeze  northerly, or light wind from any side, from 6 pm to 6 am
+//   river      river level in this Rivers tab gauge's "good" band
+//   steady     that gauge hasn't moved much in the last 24 h
+// "The day" is 8 am to 6 pm (from now, if it's today). Weather is Open-Meteo's hourly forecast for the spot.
+"use strict";
+const CPAST = 7, CDAYS = 4, CNEXT = 6;     // a week back for snow and cold; two spare days ahead for "next 48 hours"
+const CLBL = {good:"Good", fair:"Marginal", poor:"Not ideal"}, CRANK = {good:0, fair:1, poor:2};
+const RATED = ACTIVITIES.filter(a => a.ideal && a.ideal.rules);
+const melbHour = () => { const p = new Intl.DateTimeFormat("en-GB", {timeZone:"Australia/Melbourne", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).format(new Date()).split(":"); return +p[0] + p[1] / 60; };
+
+// One request covers every rated activity.
+let condP = null;
+function condData(){
+  if(condP) return condP;
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${RATED.map(a => a.lat).join(",")}&longitude=${RATED.map(a => a.lon).join(",")}&hourly=temperature_2m,precipitation,snowfall,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&past_days=${CPAST}&forecast_days=${CNEXT}&timezone=${WX_TZ}`;
+  return condP = wxGet(u).then(j => new Map((Array.isArray(j) ? j : [j]).map((x, i) => [RATED[i].id, x.hourly]))).catch(e => { condP = null; throw e; });
+}
+let riverP = null;
+function riverData(){
+  if(riverP) return riverP;
+  const get = f => fetch(`../rivers/${f}?v=${Math.floor(Date.now() / 6e5)}`).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); });
+  return riverP = Promise.all([get("gauges.json"), get("levels.json")]).then(([g, l]) => id => ({g:g.gauges.find(x => x.id === id), ...(l.readings[id] || {})})).catch(e => { riverP = null; throw e; });
+}
+
+// Values for hours s to e. Rain and snow are totals for the hour just gone, so those start one later.
+const span = (H, k, s, e) => { const v = H[k].slice(s, e + 1).filter(x => x != null); if(v.length < (e - s + 1) * 0.9) throw new Error("gap in forecast"); return v; };
+const total = (H, k, s, e) => span(H, k, s + 1, e).reduce((x, y) => x + y, 0);
+const avg = v => v.reduce((x, y) => x + y, 0) / v.length;
+const grade = (v, good, fair) => v <= good ? "good" : v <= fair ? "fair" : "poor";   // lower is better
+const mm = v => v < 0.05 ? "none" : v.toFixed(1) + " mm";
+
+const RULES = {
+  dry(c, a){
+    const after = a.ideal.after || 0, one = (label, s, e) => { const v = total(c.H, "precipitation", s, e); return {label, r:grade(v, 0.2, 1), txt:mm(v)}; };
+    return [one("Rain in the 24 h before", c.s - 24, c.s), one(c.today ? "Rain for the rest of today" : "Rain on the day", c.s, c.e), ...(after ? [one(`Rain or snow in the ${after} h after`, c.e, c.e + after)] : [])];
+  },
+  clear(c){
+    const cloud = avg(span(c.H, "cloud_cover", c.s, c.e)), codes = span(c.H, "weather_code", c.s, c.e);
+    const storm = codes.some(x => x >= 95), fog = codes.filter(x => x === 45 || x === 48).length > 2;
+    return [{label:"Clear and stable", r: storm ? "poor" : fog ? "fair" : grade(cloud, 50, 80), txt: storm ? "thunderstorms about" : `${Math.round(cloud)}% cloud${fog ? ", fog" : ""}`}];
+  },
+  calm(c){
+    const w = Math.max(...span(c.H, "wind_speed_10m", c.s, c.e)), g = Math.max(...span(c.H, "wind_gusts_10m", c.s, c.e));
+    return [{label:"Low wind", r: w <= 20 && g <= 45 ? "good" : w <= 35 && g <= 65 ? "fair" : "poor", txt:`up to ${Math.round(w)} km/h, gusts ${Math.round(g)}`}];
+  },
+  warm(c, a){
+    const t = Math.max(...span(c.H, "temperature_2m", c.d0, c.d0 + 23));   // the day's top, even if it has passed
+    return [{label:`${a.ideal.temp}°C or hotter`, r: Math.round(t) >= a.ideal.temp ? "good" : t >= a.ideal.temp - 2 ? "fair" : "poor", txt:`top of ${Math.round(t)}°C`}];
+  },
+  snowed(c){
+    const v = total(c.H, "snowfall", c.s - 168, c.s);
+    return [{label:"Fresh snow in the last week", r:grade(-v, -10, -3), txt: v < 0.05 ? "none" : v.toFixed(0) + " cm"}];
+  },
+  wintry(c){
+    const t = avg(span(c.H, "temperature_2m", c.s - 72, c.s));
+    return [{label:"Cold enough for snow and ice", r:grade(t, 0, 3), txt:`average ${t.toFixed(0)}°C over 3 days`.replace("-0°", "0°")}];
+  },
+  frozen(c){
+    const v = span(c.H, "temperature_2m", c.s - 168, c.s), f = v.filter(t => t < 0).length / v.length;
+    return [{label:"Below freezing for the past week", r:grade(-f, -0.9, -0.7), txt:`${Math.round(f * 100)}% of the time`}];
+  },
+  seabreeze(c){
+    const s = c.today ? Math.max(c.d0 + 18, c.now) : c.d0 + 18, e = Math.max(c.d0 + 30, s + 1);   // 6 pm to 6 am
+    const w = span(c.H, "wind_speed_10m", s, e), d = span(c.H, "wind_direction_10m", s, e);
+    const north = i => angle(d[i], 0) <= 67.5, ok = w.filter((x, i) => north(i) || x <= 15).length / w.length;
+    const n = w.filter((x, i) => north(i)).length / w.length, m = Math.round(w.length / 2);
+    return [{label:"Northerly or light wind, 6 pm to 6 am", r:grade(-ok, -0.85, -0.6),
+      txt:`${n >= 0.5 ? "mostly northerly" : `mostly ${compass(d[m])}`}, ${Math.round(Math.min(...w))} to ${Math.round(Math.max(...w))} km/h`}];
+  },
+  river(c, a){
+    if(!c.today) return [{label:"River level", r:null, txt:"no forecast, check on the day"}];
+    const x = c.river(a.ideal.gauge), t = x.g && x.g.bands;
+    if(!t || x.level == null || c.stale(x.time)) return [{label:"River level", r:null, txt:"no recent reading"}];
+    const L = x.level, w = L < t[0] ? "stay home" : L < t[1] ? "low" : L < t[2] ? "good" : t[3] == null || L < t[3] ? "high" : "flood";
+    return [{label:`River level (good is ${t[1]} to ${t[2]} m)`, r: w === "good" ? "good" : w === "low" ? "fair" : "poor", txt:`${L.toFixed(2)} m, ${w}`}];
+  },
+  steady(c, a){
+    const x = c.today ? c.river(a.ideal.gauge) : null;
+    if(!x) return [{label:"Steady river", r:null, txt:"no forecast, check on the day"}];
+    const h = x.history || [], last = h[h.length - 1], old = last && h.filter(p => new Date(p[0]) <= new Date(new Date(last[0]) - 24 * 36e5)).pop();
+    if(!old || c.stale(x.time)) return [{label:"Steady river", r:null, txt:"no recent reading"}];
+    const d = last[1] - old[1];
+    return [{label:`Steady river (${x.g.gauge}, nearest gauge)`, r:grade(Math.abs(d), 0.05, 0.15), txt: Math.abs(d) < 0.02 ? "steady" : `${d > 0 ? "up" : "down"} ${Math.abs(d).toFixed(2)} m in 24 h`}];
+  },
+};
+
+// [{date, r, checks}] for today and the next three days. r is null when nothing could be checked.
+async function conditions(a){
+  const rules = a.ideal.rules, wantsRiver = rules.includes("river") || rules.includes("steady");
+  const [all, river] = await Promise.all([condData(), wantsRiver ? riverData().catch(() => () => ({})) : null]);
+  const H = all.get(a.id), base = CPAST * 24, now = base + Math.floor(melbHour());
+  const stale = t => !t || (Date.now() - new Date(t)) > 24 * 36e5;
+  return [...Array(CDAYS)].map((_, d) => {
+    const d0 = base + d * 24, today = d === 0, e0 = d0 + 18;
+    const s = today ? Math.max(d0 + 8, now) : d0 + 8, c = {H, d0, today, now, s, e:Math.max(e0, s + 1), river, stale};
+    const checks = rules.flatMap(k => RULES[k](c, a)), rated = checks.filter(x => x.r);
+    return {date:H.time[d0].slice(0, 10), checks, r: rated.length ? rated.reduce((w, x) => CRANK[x.r] > CRANK[w] ? x.r : w, "good") : null};
+  });
+}
+const condDay = (x, i) => i === 0 ? "today" : new Date(x.date + "T12:00").toLocaleDateString("en-AU", {weekday:"long"});
+
+// Shows the rating in `el`: a verdict, a button per day, and each check for the day picked.
+async function showConditions(a, el, current){
+  const days = await conditions(a); if(!current()) return;
+  let pick = 0;
+  const draw = () => {
+    const x = days[pick], good = days.map((y, i) => y.r === "good" ? condDay(y, i) : null).filter(Boolean);
+    el.innerHTML = `<div class="card"><div class="verdict">${dot(x.r, 18)}<div><b>${x.r ? CLBL[x.r] : "Can't rate"} ${condDay(x, pick).replace(/^(?!today)/, "on ")}</b>
+        <div class="meta">${good.length ? "Good: " + good.join(", ") : days.every(y => y.r) ? "No good day in the next 4 days" : "Later days can't be forecast"}</div></div></div>
+      <div class="cdays" role="group" aria-label="Day">${days.map((y, i) => `<button type="button" data-d="${i}" aria-pressed="${i === pick}">${dot(y.r, 9)}${wxDay(y.date, i)}</button>`).join("")}</div>
+      <ul class="checks">${x.checks.map(k => `<li>${dot(k.r, 10)}<span>${esc(k.label)}</span><b>${esc(k.txt)}</b></li>`).join("")}</ul></div>
+      <div class="card"><h4>Ideal conditions</h4><p>${esc(a.ideal.text)}</p>${a.ideal.how ? `<p class="meta" style="margin-top:5px">${esc(a.ideal.how)}</p>` : ""}</div>`;
+    el.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { pick = +b.dataset.d; draw(); });
+  };
+  draw();
+}

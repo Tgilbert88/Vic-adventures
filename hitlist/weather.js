@@ -42,11 +42,11 @@ async function wxClimb(a){
 // ---------- Hiking (same forecast as the Hiking tab) ----------
 async function wxHike(a){
   const snow = a.type === "snow";
-  const j = await wxGet(`https://api.open-meteo.com/v1/forecast?latitude=${a.lat}&longitude=${a.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max${snow ? ",snowfall_sum" : ""}&forecast_days=4&timezone=${WX_TZ}`);
+  const j = await wxGet(`https://api.open-meteo.com/v1/forecast?latitude=${a.lat}&longitude=${a.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max${snow ? ",snowfall_sum" : ""}&forecast_days=4&timezone=${WX_TZ}`);
   const D = j.daily;
   return `<div class="card"><h4>4-day forecast</h4><table class="fc"><thead><tr><th>Day</th><th>Weather</th><th>°C</th><th>Rain</th>${snow ? "<th>Snow</th>" : ""}<th>Wind</th></tr></thead><tbody>` +
-    D.time.map((t, i) => `<tr><td><b>${wxDay(t, i)}</b></td><td>${WMO[D.weather_code[i]] || ""}</td><td><b>${Math.round(D.temperature_2m_max[i])}°</b> / ${Math.round(D.temperature_2m_min[i])}°</td><td>${(D.precipitation_sum[i] ?? 0).toFixed(1)} mm<div class="meta">${D.precipitation_probability_max[i] ?? 0}%</div></td>${snow ? `<td>${(D.snowfall_sum[i] ?? 0).toFixed(1)} cm</td>` : ""}<td>${Math.round(D.wind_speed_10m_max[i])} km/h</td></tr>`).join("") +
-    `</tbody></table><p class="meta" style="margin-top:6px">Forecast for the spot itself${a.lat < -36.5 && a.lat > -37.3 && snow ? "; on the high peaks it can be much colder and windier" : ""}.</p></div>`;
+    D.time.map((t, i) => `<tr><td><b>${wxDay(t, i)}</b></td><td>${WMO[D.weather_code[i]] || ""}</td><td><b>${Math.round(D.temperature_2m_max[i])}°</b> / ${Math.round(D.temperature_2m_min[i])}°</td><td>${(D.precipitation_sum[i] ?? 0).toFixed(1)} mm<div class="meta">${D.precipitation_probability_max[i] ?? 0}%</div></td>${snow ? `<td>${(D.snowfall_sum[i] ?? 0).toFixed(1)} cm</td>` : ""}<td>${Math.round(D.wind_speed_10m_max[i])} km/h<div class="meta">gust ${Math.round(D.wind_gusts_10m_max[i])}</div></td></tr>`).join("") +
+    `</tbody></table><p class="meta" style="margin-top:6px">Forecast for the spot itself${snow ? "; on the high peaks it can be much colder and windier" : ""}.</p></div>`;
 }
 
 // ---------- Diving and snorkelling (same rules as the Snorkelling tab) ----------
@@ -127,7 +127,7 @@ async function wxDive(a){
     const fmt = h => h === 12 ? "12 pm" : h > 12 ? (h - 12) + " pm" : h + " am";
     return {t:H.time[base].slice(0, 10), r:Object.keys(RANK)[best], from:fmt(run[0].h), to:fmt(run[run.length - 1].h + 1), e:mid.e, tide:tide(base + mid.h)};
   }).filter(Boolean);
-  const today = days[0];
+  const today = days[0]; a.now = today.r;   // for the dot in the list
   const head = x => `${x.e.W < 5 ? "Calm" : x.e.W < 15 ? "Light" : x.e.W < 25 ? "Moderate" : x.e.W < 40 ? "Fresh" : "Strong"} ${compass(x.e.Dir)} wind ${Math.round(x.e.W)} km/h, ${x.e.sea < 0.2 ? "flat water" : x.e.sea < SN.seaGood ? "small chop" : x.e.sea <= 1 ? "choppy" : "rough"} (${x.e.sea.toFixed(1)} m)${x.tide ? ", " + x.tide : ""}`;
   return `<div class="card verdict">${dot(today.r, 18)}<div><b>${LBL[today.r]} today, ${today.from} to ${today.to}</b><div class="meta">${head(today)}</div></div></div>
     <div class="card"><h4>Past 48 hours</h4><p>${strength[0].toUpperCase() + strength.slice(1)} winds, average sea ${seaMean.toFixed(1)} m: <b>${visTxt}</b>.</p></div>
@@ -138,5 +138,6 @@ async function wxDive(a){
 
 function wxHTML(a){
   const k = kindOf(a);
+  if(a.ideal) return wxHike(a);   // rated against its own ideal conditions instead (conditions.js)
   return (k === "climb" ? wxClimb(a) : k === "dive" ? wxDive(a) : wxHike(a));
 }
