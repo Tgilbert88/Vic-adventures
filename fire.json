@@ -1,7 +1,7 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Sat, 26 Dec 2026 01:34:22 GMT",
+  "feedDate": "Sat, 26 Dec 2026 08:24:25 GMT",
   "days": [
     {
       "date": "2026-12-26",
@@ -31,33 +31,7 @@
     },
     {
       "date": "2026-12-27",
-      "issued": "Saturday, 26 December 2026 05:30 AM",
-      "totalFireBan": {
-        "Central": false,
-        "East Gippsland": false,
-        "Mallee": false,
-        "North Central": false,
-        "North East": false,
-        "Northern Country": false,
-        "South West": false,
-        "West and South Gippsland": false,
-        "Wimmera": false
-      },
-      "ratings": {
-        "Central": "MODERATE",
-        "East Gippsland": "NO RATING",
-        "Mallee": "MODERATE",
-        "North Central": "MODERATE",
-        "North East": "MODERATE",
-        "Northern Country": "MODERATE",
-        "South West": "MODERATE",
-        "West and South Gippsland": "NO RATING",
-        "Wimmera": "MODERATE"
-      }
-    },
-    {
-      "date": "2026-12-28",
-      "issued": "Saturday, 26 December 2026 05:30 AM",
+      "issued": "Saturday, 26 December 2026 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -82,8 +56,34 @@
       }
     },
     {
+      "date": "2026-12-28",
+      "issued": "Saturday, 26 December 2026 16:00 PM",
+      "totalFireBan": {
+        "Central": false,
+        "East Gippsland": false,
+        "Mallee": false,
+        "North Central": false,
+        "North East": false,
+        "Northern Country": false,
+        "South West": false,
+        "West and South Gippsland": false,
+        "Wimmera": false
+      },
+      "ratings": {
+        "Central": "MODERATE",
+        "East Gippsland": "NO RATING",
+        "Mallee": "HIGH",
+        "North Central": "MODERATE",
+        "North East": "MODERATE",
+        "Northern Country": "MODERATE",
+        "South West": "MODERATE",
+        "West and South Gippsland": "MODERATE",
+        "Wimmera": "HIGH"
+      }
+    },
+    {
       "date": "2026-12-29",
-      "issued": "Saturday, 26 December 2026 05:30 AM",
+      "issued": "Saturday, 26 December 2026 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -99,17 +99,17 @@
         "Central": "HIGH",
         "East Gippsland": "MODERATE",
         "Mallee": "EXTREME",
-        "North Central": "HIGH",
+        "North Central": "EXTREME",
         "North East": "HIGH",
         "Northern Country": "EXTREME",
-        "South West": "HIGH",
-        "West and South Gippsland": "MODERATE",
-        "Wimmera": "EXTREME"
+        "South West": "EXTREME",
+        "West and South Gippsland": "HIGH",
+        "Wimmera": "CATASTROPHIC"
       }
     },
     {
       "date": "2026-12-30",
-      "issued": "",
+      "issued": "Saturday, 26 December 2026 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -122,15 +122,15 @@
         "Wimmera": false
       },
       "ratings": {
-        "Central": "NO RATING",
-        "East Gippsland": "NO RATING",
-        "Mallee": "NO RATING",
-        "North Central": "NO RATING",
-        "North East": "NO RATING",
-        "Northern Country": "NO RATING",
-        "South West": "NO RATING",
-        "West and South Gippsland": "NO RATING",
-        "Wimmera": "NO RATING"
+        "Central": "MODERATE",
+        "East Gippsland": "MODERATE",
+        "Mallee": "HIGH",
+        "North Central": "MODERATE",
+        "North East": "HIGH",
+        "Northern Country": "HIGH",
+        "South West": "MODERATE",
+        "West and South Gippsland": "MODERATE",
+        "Wimmera": "HIGH"
       }
     }
   ]
