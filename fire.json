@@ -1,34 +1,8 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Sat, 26 Dec 2026 08:24:25 GMT",
+  "feedDate": "Sat, 26 Dec 2026 15:04:21 GMT",
   "days": [
-    {
-      "date": "2026-12-26",
-      "issued": "Saturday, 26 December 2026 05:30 AM",
-      "totalFireBan": {
-        "Central": false,
-        "East Gippsland": false,
-        "Mallee": false,
-        "North Central": false,
-        "North East": false,
-        "Northern Country": false,
-        "South West": false,
-        "West and South Gippsland": false,
-        "Wimmera": false
-      },
-      "ratings": {
-        "Central": "MODERATE",
-        "East Gippsland": "NO RATING",
-        "Mallee": "MODERATE",
-        "North Central": "MODERATE",
-        "North East": "MODERATE",
-        "Northern Country": "MODERATE",
-        "South West": "MODERATE",
-        "West and South Gippsland": "NO RATING",
-        "Wimmera": "MODERATE"
-      }
-    },
     {
       "date": "2026-12-27",
       "issued": "Saturday, 26 December 2026 16:00 PM",
@@ -131,6 +105,32 @@
         "South West": "MODERATE",
         "West and South Gippsland": "MODERATE",
         "Wimmera": "HIGH"
+      }
+    },
+    {
+      "date": "2026-12-31",
+      "issued": "",
+      "totalFireBan": {
+        "Central": false,
+        "East Gippsland": false,
+        "Mallee": false,
+        "North Central": false,
+        "North East": false,
+        "Northern Country": false,
+        "South West": false,
+        "West and South Gippsland": false,
+        "Wimmera": false
+      },
+      "ratings": {
+        "Central": "NO RATING",
+        "East Gippsland": "NO RATING",
+        "Mallee": "NO RATING",
+        "North Central": "NO RATING",
+        "North East": "NO RATING",
+        "Northern Country": "NO RATING",
+        "South West": "NO RATING",
+        "West and South Gippsland": "NO RATING",
+        "Wimmera": "NO RATING"
       }
     }
   ]
