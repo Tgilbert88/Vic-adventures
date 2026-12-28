@@ -1,7 +1,7 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Sun, 27 Dec 2026 21:14:21 GMT",
+  "feedDate": "Mon, 28 Dec 2026 01:36:01 GMT",
   "days": [
     {
       "date": "2026-12-28",
@@ -33,15 +33,15 @@
       "date": "2026-12-29",
       "issued": "Monday, 28 December 2026 05:30 AM",
       "totalFireBan": {
-        "Central": false,
+        "Central": true,
         "East Gippsland": false,
-        "Mallee": false,
-        "North Central": false,
-        "North East": false,
-        "Northern Country": false,
-        "South West": false,
+        "Mallee": true,
+        "North Central": true,
+        "North East": true,
+        "Northern Country": true,
+        "South West": true,
         "West and South Gippsland": false,
-        "Wimmera": false
+        "Wimmera": true
       },
       "ratings": {
         "Central": "EXTREME",
