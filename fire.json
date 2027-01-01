@@ -1,11 +1,11 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Fri, 01 Jan 2027 15:54:13 GMT",
+  "feedDate": "Fri, 01 Jan 2027 22:04:10 GMT",
   "days": [
     {
       "date": "2027-01-02",
-      "issued": "Friday, 01 January 2027 16:00 PM",
+      "issued": "Saturday, 02 January 2027 05:30 AM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -31,7 +31,7 @@
     },
     {
       "date": "2027-01-03",
-      "issued": "Friday, 01 January 2027 16:00 PM",
+      "issued": "Saturday, 02 January 2027 05:30 AM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -57,7 +57,7 @@
     },
     {
       "date": "2027-01-04",
-      "issued": "Friday, 01 January 2027 16:00 PM",
+      "issued": "Saturday, 02 January 2027 05:30 AM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -83,7 +83,7 @@
     },
     {
       "date": "2027-01-05",
-      "issued": "Friday, 01 January 2027 16:00 PM",
+      "issued": "Saturday, 02 January 2027 05:30 AM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
