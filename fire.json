@@ -1,7 +1,7 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Fri, 01 Jan 2027 00:14:27 GMT",
+  "feedDate": "Fri, 01 Jan 2027 07:34:29 GMT",
   "days": [
     {
       "date": "2027-01-01",
@@ -31,7 +31,7 @@
     },
     {
       "date": "2027-01-02",
-      "issued": "Friday, 01 January 2027 05:30 AM",
+      "issued": "Friday, 01 January 2027 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -57,7 +57,7 @@
     },
     {
       "date": "2027-01-03",
-      "issued": "Friday, 01 January 2027 05:30 AM",
+      "issued": "Friday, 01 January 2027 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -83,7 +83,7 @@
     },
     {
       "date": "2027-01-04",
-      "issued": "Friday, 01 January 2027 05:30 AM",
+      "issued": "Friday, 01 January 2027 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -109,7 +109,7 @@
     },
     {
       "date": "2027-01-05",
-      "issued": "",
+      "issued": "Friday, 01 January 2027 16:00 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -122,15 +122,15 @@
         "Wimmera": false
       },
       "ratings": {
-        "Central": "NO RATING",
-        "East Gippsland": "NO RATING",
-        "Mallee": "NO RATING",
-        "North Central": "NO RATING",
-        "North East": "NO RATING",
-        "Northern Country": "NO RATING",
-        "South West": "NO RATING",
-        "West and South Gippsland": "NO RATING",
-        "Wimmera": "NO RATING"
+        "Central": "MODERATE",
+        "East Gippsland": "MODERATE",
+        "Mallee": "HIGH",
+        "North Central": "MODERATE",
+        "North East": "HIGH",
+        "Northern Country": "HIGH",
+        "South West": "HIGH",
+        "West and South Gippsland": "MODERATE",
+        "Wimmera": "HIGH"
       }
     }
   ]
