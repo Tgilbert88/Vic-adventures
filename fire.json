@@ -1,7 +1,7 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Sat, 02 Jan 2027 02:44:31 GMT",
+  "feedDate": "Sat, 02 Jan 2027 10:04:26 GMT",
   "days": [
     {
       "date": "2027-01-02",
@@ -31,7 +31,7 @@
     },
     {
       "date": "2027-01-03",
-      "issued": "Saturday, 02 January 2027 05:30 AM",
+      "issued": "Saturday, 02 January 2027 16:04 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -48,7 +48,7 @@
         "East Gippsland": "MODERATE",
         "Mallee": "HIGH",
         "North Central": "MODERATE",
-        "North East": "HIGH",
+        "North East": "MODERATE",
         "Northern Country": "HIGH",
         "South West": "MODERATE",
         "West and South Gippsland": "MODERATE",
@@ -57,7 +57,7 @@
     },
     {
       "date": "2027-01-04",
-      "issued": "Saturday, 02 January 2027 05:30 AM",
+      "issued": "Saturday, 02 January 2027 16:04 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -74,7 +74,7 @@
         "East Gippsland": "MODERATE",
         "Mallee": "HIGH",
         "North Central": "MODERATE",
-        "North East": "HIGH",
+        "North East": "MODERATE",
         "Northern Country": "HIGH",
         "South West": "MODERATE",
         "West and South Gippsland": "MODERATE",
@@ -83,7 +83,7 @@
     },
     {
       "date": "2027-01-05",
-      "issued": "Saturday, 02 January 2027 05:30 AM",
+      "issued": "Saturday, 02 January 2027 16:04 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -101,15 +101,15 @@
         "Mallee": "HIGH",
         "North Central": "MODERATE",
         "North East": "HIGH",
-        "Northern Country": "HIGH",
-        "South West": "HIGH",
+        "Northern Country": "MODERATE",
+        "South West": "MODERATE",
         "West and South Gippsland": "MODERATE",
         "Wimmera": "HIGH"
       }
     },
     {
       "date": "2027-01-06",
-      "issued": "",
+      "issued": "Saturday, 02 January 2027 16:04 PM",
       "totalFireBan": {
         "Central": false,
         "East Gippsland": false,
@@ -122,15 +122,15 @@
         "Wimmera": false
       },
       "ratings": {
-        "Central": "NO RATING",
-        "East Gippsland": "NO RATING",
-        "Mallee": "NO RATING",
-        "North Central": "NO RATING",
-        "North East": "NO RATING",
-        "Northern Country": "NO RATING",
-        "South West": "NO RATING",
-        "West and South Gippsland": "NO RATING",
-        "Wimmera": "NO RATING"
+        "Central": "HIGH",
+        "East Gippsland": "HIGH",
+        "Mallee": "EXTREME",
+        "North Central": "HIGH",
+        "North East": "HIGH",
+        "Northern Country": "EXTREME",
+        "South West": "HIGH",
+        "West and South Gippsland": "HIGH",
+        "Wimmera": "EXTREME"
       }
     }
   ]
