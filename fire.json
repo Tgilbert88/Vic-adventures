@@ -1,34 +1,8 @@
 {
   "source": "CFA Total Fire Ban & Fire Danger Ratings forecast (Bureau of Meteorology)",
   "sourceUrl": "https://www.cfa.vic.gov.au/warnings-restrictions/total-fire-bans-and-ratings",
-  "feedDate": "Sat, 02 Jan 2027 10:04:26 GMT",
+  "feedDate": "Sat, 02 Jan 2027 16:54:29 GMT",
   "days": [
-    {
-      "date": "2027-01-02",
-      "issued": "Saturday, 02 January 2027 05:30 AM",
-      "totalFireBan": {
-        "Central": false,
-        "East Gippsland": false,
-        "Mallee": false,
-        "North Central": false,
-        "North East": false,
-        "Northern Country": false,
-        "South West": false,
-        "West and South Gippsland": false,
-        "Wimmera": false
-      },
-      "ratings": {
-        "Central": "MODERATE",
-        "East Gippsland": "MODERATE",
-        "Mallee": "HIGH",
-        "North Central": "MODERATE",
-        "North East": "MODERATE",
-        "Northern Country": "MODERATE",
-        "South West": "MODERATE",
-        "West and South Gippsland": "MODERATE",
-        "Wimmera": "HIGH"
-      }
-    },
     {
       "date": "2027-01-03",
       "issued": "Saturday, 02 January 2027 16:04 PM",
@@ -131,6 +105,32 @@
         "South West": "HIGH",
         "West and South Gippsland": "HIGH",
         "Wimmera": "EXTREME"
+      }
+    },
+    {
+      "date": "2027-01-07",
+      "issued": "",
+      "totalFireBan": {
+        "Central": false,
+        "East Gippsland": false,
+        "Mallee": false,
+        "North Central": false,
+        "North East": false,
+        "Northern Country": false,
+        "South West": false,
+        "West and South Gippsland": false,
+        "Wimmera": false
+      },
+      "ratings": {
+        "Central": "NO RATING",
+        "East Gippsland": "NO RATING",
+        "Mallee": "NO RATING",
+        "North Central": "NO RATING",
+        "North East": "NO RATING",
+        "Northern Country": "NO RATING",
+        "South West": "NO RATING",
+        "West and South Gippsland": "NO RATING",
+        "Wimmera": "NO RATING"
       }
     }
   ]
